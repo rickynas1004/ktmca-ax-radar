@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>경영지도사 · AX 공고 레이더</title>
+<meta name="description" content="경영지도사·AX 전문가를 위한 사업공고 레이더 — 전문가 모집, 기업지원, AX·DX 공고를 4대 핵심정보와 함께." />
+<meta name="theme-color" content="#0b2545" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="manifest.json" />
+<style>
+  :root{
+    --navy:#0b2545; --navy-2:#13315c; --ink:#0f172a; --ink-2:#334155; --muted:#64748b;
+    --line:#e2e8f0; --bg:#f4f6fa; --card:#ffffff;
+    --teal:#0d9488; --teal-soft:#ccfbf1; --blue:#2563eb; --blue-soft:#dbeafe;
+    --amber:#b45309; --amber-soft:#fef3c7; --red:#dc2626; --red-soft:#fee2e2;
+    --violet:#6d28d9; --violet-soft:#ede9fe; --green:#15803d; --green-soft:#dcfce7;
+    --shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px -12px rgba(15,23,42,.18);
+    --radius:16px; --maxw:1180px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    padding-bottom:calc(72px + env(safe-area-inset-bottom));
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  a{color:inherit}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 16px}
+
+  /* ---------- header ---------- */
+  .topbar{background:linear-gradient(135deg,#0b2545 0%,#13315c 55%,#0f4c5c 100%);color:#fff;
+    padding:calc(14px + env(safe-area-inset-top)) 0 18px;position:relative;overflow:hidden}
+  .topbar::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;
+    background:radial-gradient(circle,rgba(45,212,191,.28),transparent 65%)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#2dd4bf,#0ea5e9);
+    display:grid;place-items:center;font-weight:800;font-size:19px;color:#04263b;letter-spacing:-1px;
+    box-shadow:0 6px 18px -8px rgba(45,212,191,.9)}
+  .brand h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.3px}
+  .brand p{margin:2px 0 0;font-size:12px;color:#b8c7dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-actions{margin-left:auto;display:flex;gap:8px}
+  .ghost-btn{border:1px solid rgba(255,255,255,.25);color:#e2e8f0;border-radius:10px;
+    padding:7px 11px;font-size:12px;background:rgba(255,255,255,.06)}
+  .ghost-btn:hover{background:rgba(255,255,255,.14)}
+  .searchbar{margin-top:14px;display:flex;gap:8px}
+  .searchbar .box{flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 12px;backdrop-filter:blur(6px)}
+  .searchbar input{flex:1;border:0;background:transparent;color:#fff;font-size:15px;outline:none;min-width:0}
+  .searchbar input::placeholder{color:#a9bbd4}
+  .searchbar .box svg{opacity:.75;flex:none}
+  .clear-btn{color:#cbd5e1;font-size:12px;padding:2px 4px;display:none}
+  .clear-btn.show{display:block}
+
+  /* ---------- dashboard ---------- */
+  .dash{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 8px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 11px;
+    text-align:left;box-shadow:var(--shadow);transition:.15s;position:relative;overflow:hidden}
+  .stat:hover{transform:translateY(-1px);border-color:#cbd5e1}
+  .stat .k{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .stat .v{font-size:22px;font-weight:800;letter-spacing:-.5px;margin-top:2px}
+  .stat .v small{font-size:11px;font-weight:600;color:var(--muted);margin-left:2px}
+  .stat.on{border-color:var(--teal);box-shadow:0 0 0 2px rgba(13,148,136,.18)}
+  .stat[data-tone="teal"] .v{color:var(--teal)} .stat[data-tone="amber"] .v{color:var(--amber)}
+  .stat[data-tone="blue"] .v{color:var(--blue)} .stat[data-tone="violet"] .v{color:var(--violet)}
+  .stat[data-tone="green"] .v{color:var(--green)} .stat[data-tone="red"] .v{color:var(--red)}
+  @media(min-width:760px){.dash{grid-template-columns:repeat(6,1fr);gap:12px}}
+
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;gap:4px;background:#e9eef6;border-radius:12px;padding:4px;margin:6px 0 14px;position:sticky;top:0;z-index:20}
+  .tabs button{flex:1;padding:9px 6px;border-radius:9px;font-size:13.5px;font-weight:700;color:var(--ink-2);white-space:nowrap}
+  .tabs button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+  .tabs .count{font-size:11px;color:var(--muted);font-weight:600;margin-left:3px}
+
+  /* ---------- filters ---------- */
+  .filterbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .chip{border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:999px;
+    padding:7px 12px;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .chip.dot::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+    background:var(--teal);margin-right:6px;vertical-align:1px}
+  .filterbar .spacer{flex:1}
+  .switch{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);
+    background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-weight:600}
+  .switch input{accent-color:var(--teal);width:16px;height:16px;margin:0}
+  .select{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 10px;font-size:12.5px;color:var(--ink-2);font-weight:600}
+
+  .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin:2px 2px 10px}
+  .meta b{color:var(--ink-2)}
+
+  /* ---------- cards ---------- */
+  .cards{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:760px){.cards{grid-template-columns:1fr 1fr;gap:12px}}
+  @media(min-width:1100px){.cards{grid-template-columns:1fr 1fr 1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;
+    box-shadow:var(--shadow);cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:8px;min-height:132px}
+  .card:hover{border-color:#b9c6d8;transform:translateY(-2px)}
+  .card .row1{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);min-width:0}
+  .src{font-weight:700;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52%}
+  .card .org{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dday{margin-left:auto;flex:none;font-weight:800;font-size:12px;border-radius:8px;padding:3px 8px;background:#eef2f7;color:var(--ink-2)}
+  .dday.hot{background:var(--red-soft);color:var(--red)}
+  .dday.warm{background:var(--amber-soft);color:var(--amber)}
+  .dday.cool{background:var(--blue-soft);color:var(--blue)}
+  .dday.steady{background:#eef2f7;color:var(--muted)}
+  .dday.off{background:#f1f5f9;color:#94a3b8}
+  .card h3{margin:0;font-size:15px;line-height:1.4;font-weight:700;letter-spacing:-.2px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .sum{margin:0;font-size:12.3px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+  .tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:3px 6px;background:#f1f5f9;color:var(--ink-2);white-space:nowrap}
+  .tag.ax{background:var(--violet-soft);color:var(--violet)}
+  .tag.expert{background:var(--teal-soft);color:#0f766e}
+  .tag.support{background:var(--blue-soft);color:var(--blue)}
+  .tag.edu{background:var(--green-soft);color:var(--green)}
+  .tag.risk{background:var(--amber-soft);color:var(--amber)}
+  .tag.ok{background:#e0f2fe;color:#0369a1}
+  .tag.gray{background:#f1f5f9;color:var(--muted)}
+  .tag .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:1px}
+  .more-wrap{display:flex;justify-content:center;padding:18px 0 8px}
+  .more-btn{background:#fff;border:1px solid var(--line);border-radius:999px;padding:11px 22px;
+    font-size:13px;font-weight:700;color:var(--navy);box-shadow:var(--shadow)}
+  .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:var(--radius);padding:36px 18px;
+    text-align:center;color:var(--muted);font-size:13.5px}
+  .empty strong{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+
+  /* ---------- sheet ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(15,23,42,.45);opacity:0;pointer-events:none;transition:.2s;z-index:60}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;z-index:70;background:#fff;left:0;right:0;bottom:0;height:92vh;border-radius:20px 20px 0 0;
+    transform:translateY(102%);transition:transform .26s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;
+    box-shadow:0 -10px 40px rgba(15,23,42,.25)}
+  .sheet.on{transform:translateY(0)}
+  @media(min-width:900px){
+    .sheet{left:auto;top:0;height:100vh;width:560px;border-radius:0;transform:translateX(102%)}
+    .sheet.on{transform:translateX(0)}
+  }
+  .sheet-head{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:14px 16px 12px;border-radius:20px 20px 0 0;z-index:2}
+  .grab{width:38px;height:4px;background:#d8dee8;border-radius:99px;margin:0 auto 10px}
+  @media(min-width:900px){.grab{display:none}}
+  .sheet-head .top{display:flex;gap:8px;align-items:flex-start}
+  .sheet-head h2{margin:0;font-size:17px;line-height:1.4;letter-spacing:-.3px;flex:1}
+  .icon-btn{width:32px;height:32px;border-radius:9px;background:#f1f5f9;display:grid;place-items:center;flex:none;font-size:16px;color:var(--ink-2)}
+  .sheet-head .sub{margin:6px 0 0;font-size:12px;color:var(--muted)}
+  .sheet-body{overflow-y:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+  .block{border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:11px;background:#fff}
+  .block h4{margin:0 0 8px;font-size:12.5px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:7px}
+  .block h4 .num{width:19px;height:19px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;
+    display:grid;place-items:center;font-weight:800;flex:none}
+  .block p{margin:0;font-size:13.3px;color:var(--ink-2);white-space:pre-wrap;word-break:keep-all}
+  .block .hint{font-size:11.5px;color:var(--muted);margin-top:8px;background:#f8fafc;border-radius:8px;padding:8px 9px}
+  .block.warn{border-color:#fcd34d;background:#fffbeb}
+  .block.ok{border-color:#99f6e4;background:#f0fdfa}
+  .checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+  .checklist li{display:flex;gap:9px;align-items:flex-start;padding:7px 2px;border-bottom:1px dashed #eef2f7;font-size:13px;color:var(--ink-2)}
+  .checklist li:last-child{border-bottom:0}
+  .checklist input{width:18px;height:18px;accent-color:var(--teal);margin:1px 0 0;flex:none}
+  .checklist li.done span{color:#94a3b8;text-decoration:line-through}
+  .kv{display:grid;grid-template-columns:74px 1fr;gap:6px 10px;font-size:12.8px}
+  .kv dt{color:var(--muted);font-weight:600}
+  .kv dd{margin:0;color:var(--ink-2);word-break:break-all}
+  .edu-card{border:1px solid #d7e3f5;background:linear-gradient(180deg,#f8fbff,#fff);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+  .edu-card .t{font-weight:700;font-size:13.2px;line-height:1.4}
+  .edu-card .m{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .edu-card .why{font-size:11.5px;color:#0369a1;margin-top:5px;background:#eff6ff;border-radius:6px;padding:5px 7px;display:inline-block}
+  .actions{display:flex;gap:8px;margin-top:4px}
+  .btn{flex:1;text-align:center;text-decoration:none;border-radius:11px;padding:12px 10px;font-size:13.5px;font-weight:800}
+  .btn.primary{background:var(--navy);color:#fff}
+  .btn.secondary{background:#eef2f7;color:var(--navy)}
+  .btn.small{padding:9px 10px;font-size:12.5px;flex:none}
+  .src-note{font-size:11px;color:#94a3b8;line-height:1.5;margin-top:10px}
+  .pillrow{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+  .saved-on{color:var(--teal)}
+
+  /* ---------- docs / education panels ---------- */
+  .panel-head{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .panel-head h2{margin:0 0 4px;font-size:16px}
+  .panel-head p{margin:0;font-size:12.5px;color:var(--muted)}
+  .group{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .group h3{margin:0 0 4px;font-size:14px}
+  .group .g-meta{font-size:11.5px;color:var(--muted);margin-bottom:9px}
+  .docrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #eef2f7;font-size:13px}
+  .docrow:last-child{border-bottom:0}
+  .docrow input{width:17px;height:17px;accent-color:var(--teal)}
+  .docrow .go{margin-left:auto;font-size:11.5px;color:var(--blue);font-weight:700;white-space:nowrap}
+  .edu-list{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:760px){.edu-list{grid-template-columns:1fr 1fr}}
+  .edu-item{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:7px}
+  .edu-item h3{margin:0;font-size:14.5px;line-height:1.4}
+  .edu-item .m{font-size:11.5px;color:var(--muted)}
+  .edu-item .links{margin-top:auto;display:flex;gap:8px}
+  .edu-item .links a{font-size:12px;font-weight:700;color:var(--blue);text-decoration:none}
+
+  /* ---------- modal ---------- */
+  .modal{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:18px;background:rgba(15,23,42,.5)}
+  .modal.on{display:grid}
+  .modal .inner{background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:82vh;overflow:auto;padding:20px}
+  .modal h3{margin:0 0 10px;font-size:16px}
+  .modal p,.modal li{font-size:12.8px;color:var(--ink-2);line-height:1.65}
+  .modal ul{padding-left:18px;margin:6px 0}
+  .modal .close{float:right}
+
+  footer{padding:26px 0 34px;text-align:center;font-size:11px;color:#94a3b8;line-height:1.7}
+
+  .toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
+    padding:10px 16px;border-radius:999px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:90;white-space:nowrap}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  @media(max-width:759px){
+    .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;margin:0;border-radius:0;padding:6px 8px calc(8px + env(safe-area-inset-bottom));
+      background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:50;box-shadow:0 -6px 20px -12px rgba(15,23,42,.25)}
+    .tabs button{border-radius:10px;font-size:11.5px;padding:8px 2px;display:flex;flex-direction:column;gap:2px;align-items:center}
+    .tabs button.on{background:#eef6f5;box-shadow:none}
+    body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+    .topbar{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:14px}
+    .brand h1{font-size:16.5px}
+    .logo{width:38px;height:38px;border-radius:11px;font-size:17px}
+    .searchbar{margin-top:10px}
+    .dash{grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 6px}
+    .stat{padding:10px}
+    .stat .v{font-size:19px}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">K·A</div>
+      <div>
+        <h1>경영지도사 · AX 공고 레이더</h1>
+        <p id="subtitle">불러오는 중…</p>
+      </div>
+      <div class="top-actions">
+        <button class="ghost-btn" id="btnInfo">데이터 정보</button>
+      </div>
+    </div>
+    <div class="searchbar">
+      <div class="box">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="공고명·기관·키워드 검색 (예: 스마트공장, 평가위원)" autocomplete="off" />
+        <button class="clear-btn" id="qClear" aria-label="검색어 지우기">✕</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="dash" id="dash" aria-label="요약 대시보드"></section>
+
+  <nav class="tabs" role="tablist">
+    <button class="on" data-tab="notices" role="tab">공고 <span class="count" id="tabCount"></span></button>
+    <button data-tab="docs" role="tab">내 서류함 <span class="count" id="docCount"></span></button>
+    <button data-tab="edu" role="tab">추천 교육 <span class="count" id="eduCount"></span></button>
+  </nav>
+
+  <section id="panel-notices">
+    <div class="filterbar">
+      <button class="chip on" data-filter="all">전체</button>
+      <button class="chip" data-filter="expert">전문가 모집</button>
+      <button class="chip" data-filter="ax">AX·DX</button>
+      <button class="chip" data-filter="support">기업지원</button>
+      <button class="chip" data-filter="edu">교육</button>
+      <div class="spacer"></div>
+      <label class="switch"><input type="checkbox" id="noRisk" /> 겸업주의 제외</label>
+      <label class="switch"><input type="checkbox" id="showClosed" /> 마감 포함</label>
+      <select class="select" id="sort" aria-label="정렬">
+        <option value="deadline">마감임박순</option>
+        <option value="latest">최신등록순</option>
+        <option value="relevance">관련도순</option>
+      </select>
+    </div>
+    <div class="meta"><span id="resultMeta"></span><span id="updatedAt"></span></div>
+    <div class="cards" id="list"></div>
+    <div class="more-wrap"><button class="more-btn" id="more" hidden>더 보기</button></div>
+  </section>
+
+  <section id="panel-docs" hidden>
+    <div class="panel-head">
+      <h2>내 서류함</h2>
+      <p>공고 상세에서 체크한 제출서류가 모입니다. 늘 내는 공통서류는 아래에서 미리 관리하세요.</p>
+    </div>
+    <div class="group" id="commonDocs">
+      <h3>공통 보유서류</h3>
+      <div class="g-meta">경영지도사 활동에서 반복 제출하는 서류 — 체크 상태는 이 브라우저에 저장됩니다.</div>
+      <div id="commonList"></div>
+    </div>
+    <div id="checkedGroups"></div>
+    <div id="savedGroup"></div>
+  </section>
+
+  <section id="panel-edu" hidden>
+    <div class="panel-head">
+      <h2>추천 교육 · 양성과정</h2>
+      <p>지도사회 교육공지·법정교육, 소상공인24·K-Startup·기업마당에서 실제 수집한 교육과정만 표시합니다. 공고 자격요건에 특정 교육 이수·수료가 필요한 경우 공고 상세에서 함께 연결됩니다.</p>
+    </div>
+    <div class="edu-list" id="eduList"></div>
+  </section>
+
+  <footer>
+    <div>공공데이터 출처: 기업마당(중소벤처기업부) · K-Startup(창업진흥원) · 소상공인24(소상공인시장진흥공단) · 한국경영기술지도사회</div>
+    <div>공공저작물 출처표시 · 각 공고의 원문 링크를 함께 제공하며, 요약·태그는 자동 분류입니다. 최종 판단은 원문 확인이 필요합니다.</div>
+  </footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" aria-modal="true" role="dialog" aria-labelledby="sheetTitle">
+  <div class="sheet-head">
+    <div class="grab"></div>
+    <div class="top">
+      <h2 id="sheetTitle">공고</h2>
+      <button class="icon-btn" id="btnSave" title="스크랩">☆</button>
+      <button class="icon-btn" id="btnClose" title="닫기">✕</button>
+    </div>
+    <p class="sub" id="sheetSub"></p>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<div class="modal" id="infoModal">
+  <div class="inner">
+    <button class="icon-btn close" id="infoClose">✕</button>
+    <h3>데이터 정보</h3>
+    <div id="infoBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ================= 데이터 로드 ================= */
+const DATA = (window.RADAR_DATA || null);
+const state = {
+  notices: [], educations: [], meta: {},
+  tab: 'notices',
+  filter: 'all',
+  q: '',
+  noRisk: false,
+  showClosed: false,
+  sort: 'deadline',
+  page: 1,
+  perPage: 24,
+  current: null
+};
+const PAGE = 24;
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('on'), 1800);
+}
+
+/* ================= 준비 ================= */
+function boot(data){
+  state.notices = (data.notices || []).map(n => {
+    n._hay = [n.title, n.org, n.summary, (n.axTags||[]).join(' '), (n.nature||[]).join(' '),
+              (n.educations||[]).map(e=>e.title).join(' ')].join(' ').toLowerCase();
+    return n;
+  });
+  state.educations = data.educations || [];
+  state.meta = data.meta || {};
+  // 교육 → 관련 공고 수
+  const cnt = {};
+  state.notices.forEach(n => (n.educationIds||[]).forEach(id => cnt[id] = (cnt[id]||0)+1));
+  state.educations.forEach(e => e._linked = cnt[e.id] || 0);
+
+  renderDash();
+  renderNotices();
+  renderDocs();
+  renderEdu();
+  renderSubtitle();
+  renderInfo();
+  $('#tabCount').textContent = state.notices.length;
+  $('#docCount').textContent = totalChecked();
+  $('#eduCount').textContent = state.educations.filter(e=>e.isCourse).length;
+}
+
+function renderSubtitle(){
+  const m = state.meta, s = m.stats || {};
+  const d = (m.collectedAt || '').slice(0,16).replace('T',' ');
+  $('#subtitle').textContent = `${m.today || ''} 기준 · ${(s.total||state.notices.length).toLocaleString()}건 · ${d.slice(11)} 갱신`;
+  $('#updatedAt').textContent = d ? `수집 ${d.slice(5)}` : '';
+}
+
+/* ================= 대시보드 ================= */
+function renderDash(){
+  const s = state.meta.stats || {};
+  const open = state.notices.filter(n => !n.closed);
+  const cnt = {
+    all: open.length,
+    d7: open.filter(n => n.dday != null && n.dday >= 0 && n.dday <= 7).length,
+    expertSafe: open.filter(n => (n.nature||[]).includes('전문가모집') && !n.employmentRisk).length,
+    ax: open.filter(n => (n.axTags||[]).length).length,
+    eduMatch: open.filter(n => (n.educationIds||[]).length).length,
+    risk: open.filter(n => n.employmentRisk).length
+  };
+  const items = [
+    {k:'진행 공고', v:cnt.all, tone:'', act:'all'},
+    {k:'D-7 마감', v:cnt.d7, tone:'amber', act:'d7'},
+    {k:'재직자 가능', v:cnt.expertSafe, tone:'teal', act:'expertSafe'},
+    {k:'AX·DX', v:cnt.ax, tone:'violet', act:'ax'},
+    {k:'교육 매칭', v:cnt.eduMatch, tone:'green', act:'eduMatch'},
+    {k:'겸업 리스크', v:cnt.risk, tone:'red', act:'risk'}
+  ];
+  $('#dash').innerHTML = items.map(i => `
+    <button class="stat ${state.dashAct===i.act?'on':''}" data-tone="${i.tone}" data-act="${i.act}">
+      <div class="k">${esc(i.k)}</div>
+      <div class="v">${Number(i.v).toLocaleString()}<small>건</small></div>
+    </button>`).join('');
+  $$('#dash .stat').forEach(b => b.onclick = () => applyStat(b.dataset.act));
+  $('#dashNote') && ($('#dashNote').textContent = `전체 수집 ${(s.total||state.notices.length).toLocaleString()}건 중 마감 제외`);
+}
+
+function applyStat(act){
+  state.dashAct = act;
+  state.page = 1;
+  if(act === 'all'){ state.filter='all'; state.q=''; state.noRisk=false; $('#q').value=''; $('#noRisk').checked=false; }
+  if(act === 'd7'){ state.filter='all'; state.sort='deadline'; $('#sort').value='deadline'; state.dashFilter='d7'; }
+  else { state.dashFilter = act === 'risk' ? 'risk' : null; }
+  if(act === 'expertSafe'){ state.filter='expert'; state.noRisk = true; $('#noRisk').checked = true; }
+  if(act === 'expert'){ state.filter='expert'; }
+  if(act === 'ax'){ state.filter='ax'; }
+  if(act === 'eduMatch'){ state.filter='all'; state.dashFilter='eduMatch'; }
+  if(act === 'risk'){ state.filter='all'; state.noRisk = false; $('#noRisk').checked = false; }
+  syncFilterUI();
+  renderDash();
+  renderNotices();
+  if(state.tab !== 'notices') switchTab('notices');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function syncFilterUI(){
+  $$('.chip[data-filter]').forEach(c => c.classList.toggle('on', c.dataset.filter === state.filter));
+  $('#noRisk').checked = state.noRisk;
+  $('#showClosed').checked = state.showClosed;
+  $('#sort').value = state.sort;
+}
+
+/* ================= 목록 ================= */
+function filtered(){
+  const q = state.q.trim().toLowerCase();
+  let list = state.notices.filter(n => {
+    if(!state.showClosed && n.closed) return false;
+    if(state.noRisk && n.employmentRisk) return false;
+    if(state.filter === 'expert' && !(n.nature||[]).includes('전문가모집')) return false;
+    if(state.filter === 'ax' && !(n.axTags||[]).length) return false;
+    if(state.filter === 'support' && !(n.nature||[]).includes('기업지원')) return false;
+    if(state.filter === 'edu' && !(n.nature||[]).includes('교육') && !(n.educationIds||[]).length) return false;
+    if(state.dashFilter === 'd7' && !(n.dday != null && n.dday >= 0 && n.dday <= 7)) return false;
+    if(state.dashFilter === 'eduMatch' && !(n.educationIds||[]).length) return false;
+    if(state.dashFilter === 'risk' && !n.employmentRisk) return false;
+    if(q && !n._hay.includes(q)) return false;
+    return true;
+  });
+  list.sort((a,b) => {
+    if(state.sort === 'latest') return String(b.postedAt||'').localeCompare(String(a.postedAt||''));
+    if(state.sort === 'relevance'){
+      const sc = n => (n.nature||[]).includes('전문가모집')?3:0 + ((n.educationIds||[]).length?1:0) + ((n.axTags||[]).length?1:0);
+      const d = sc(b)-sc(a); if(d) return d;
+    }
+    const da = a.dday == null ? 9999 : (a.dday < 0 ? 9000 + a.dday : a.dday);
+    const db = b.dday == null ? 9999 : (b.dday < 0 ? 9000 + b.dday : b.dday);
+    if(da !== db) return da - db;
+    return (b.hasDetail?1:0) - (a.hasDetail?1:0);
+  });
+  return list;
+}
+
+function ddayClass(n){
+  if(n.closed) return 'off';
+  if(n.dday == null) return 'steady';
+  if(n.dday <= 3) return 'hot';
+  if(n.dday <= 7) return 'warm';
+  if(n.dday <= 14) return 'cool';
+  return '';
+}
+
+function cardHTML(n){
+  const tags = [];
+  if((n.nature||[]).includes('전문가모집')) tags.push('<span class="tag expert"><i class="dot"></i>전문가 모집</span>');
+  (n.axTags||[]).slice(0,3).forEach(t => tags.push(`<span class="tag ax">${esc(t)}</span>`));
+  if((n.nature||[]).includes('기업지원')) tags.push('<span class="tag support">기업지원</span>');
+  if((n.nature||[]).includes('교육')) tags.push('<span class="tag edu">교육</span>');
+  if(n.employmentRisk) tags.push('<span class="tag risk">겸업주의</span>');
+  else if((n.employment||[]).some(e=>e.startsWith('재직자'))) tags.push('<span class="tag ok">재직자 가능</span>');
+  if((n.educationIds||[]).length) tags.push(`<span class="tag gray">🎓 교육 ${n.educationIds.length}</span>`);
+  const fs = n.fieldsStatus || {};
+  const filled = Object.values(fs).filter(Boolean).length;
+  tags.push(`<span class="tag gray">정보 ${filled}/4</span>`);
+  const sum = n.summary ? `<p class="sum">${esc(n.summary).slice(0,150)}</p>`
+    : `<p class="sum" style="color:#b6c1d1">요약 미수집 · 원문에서 확인</p>`;
+  return `<article class="card" data-id="${esc(n.id)}" tabindex="0" role="button">
+    <div class="row1">
+      <span class="src">${esc(n.sourceLabel)}</span>
+      <span class="org">${esc(n.org||'')}</span>
+      <span class="dday ${ddayClass(n)}">${esc(n.ddayLabel||'원문확인')}</span>
+    </div>
+    <h3>${esc(n.title)}</h3>
+    ${sum}
+    <div class="tags">${tags.join('')}</div>
+  </article>`;
+}
+
+function renderNotices(){
+  const list = filtered();
+  const shown = list.slice(0, state.page * PAGE);
+  const el = $('#list');
+  el.innerHTML = shown.length ? shown.map(cardHTML).join('') :
+    `<div class="empty" style="grid-column:1/-1"><strong>조건에 맞는 공고가 없습니다</strong>검색어나 필터를 바꿔 보세요. 겸업주의 제외·마감 포함 토글도 확인해 주세요.</div>`;
+  $('#resultMeta').innerHTML = `<b>${list.length.toLocaleString()}</b>건 중 ${shown.length.toLocaleString()}건 표시`;
+  $('#more').hidden = shown.length >= list.length;
+  $('#more').textContent = `더 보기 (${(list.length-shown.length).toLocaleString()}건 남음)`;
+  $$('#list .card').forEach(c => {
+    const open = () => openDetail(c.dataset.id);
+    c.addEventListener('click', open);
+    c.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
+  });
+  $('#tabCount').textContent = list.length;
+}
+
+$('#more').onclick = () => { state.page++; renderNotices(); };
+$('#q').addEventListener('input', e => {
+  state.q = e.target.value; state.page = 1;
+  $('#qClear').classList.toggle('show', !!state.q);
+  renderNotices();
+});
+$('#qClear').onclick = () => { $('#q').value=''; state.q=''; $('#qClear').classList.remove('show'); renderNotices(); };
+$$('.chip[data-filter]').forEach(c => c.onclick = () => {
+  state.filter = c.dataset.filter; state.dashFilter = null; state.page = 1;
+  syncFilterUI(); renderDash(); renderNotices();
+});
+$('#noRisk').onchange = e => { state.noRisk = e.target.checked; state.page=1; renderNotices(); };
+$('#showClosed').onchange = e => { state.showClosed = e.target.checked; state.page=1; renderNotices(); };
+$('#sort').onchange = e => { state.sort = e.target.value; state.page=1; renderNotices(); };
+
+/* ================= 상세 ================= */
+const CHECK_PREFIX = 'radar:check:';
+const SAVED_KEY = 'radar:saved';
+function checksOf(id){ return store.get(CHECK_PREFIX+id, []); }
+function setChecks(id, arr){ store.set(CHECK_PREFIX+id, arr); $('#docCount').textContent = totalChecked(); }
+
+function openDetail(id){
+  const n = state.notices.find(x => x.id === id); if(!n) return;
+  state.current = n;
+  const nat = (n.nature||[]);
+  const emp = (n.employment||[]);
+  const saved = store.get(SAVED_KEY, []).includes(n.id);
+  $('#btnSave').textContent = saved ? '★' : '☆';
+  $('#btnSave').classList.toggle('saved-on', saved);
+  $('#sheetTitle').textContent = n.title;
+  $('#sheetSub').innerHTML = `${esc(n.org||'')} · ${esc(n.sourceLabel)}${n.board?` · ${esc(n.board)}`:''}
+    ${n.postedAt?` · 등록 ${esc(n.postedAt)}`:''}`;
+
+  const pills = [];
+  nat.forEach(x => pills.push(`<span class="tag ${x==='전문가모집'?'expert':x==='기업지원'?'support':x==='교육'?'edu':'gray'}">${esc(x)}</span>`));
+  (n.axTags||[]).forEach(t => pills.push(`<span class="tag ax">${esc(t)}</span>`));
+  emp.forEach(x => pills.push(`<span class="tag ${x.startsWith('재직자')?'ok':'risk'}">${esc(x)}</span>`));
+  if(n.ddlnDayCnt != null) pills.push(`<span class="tag gray">접수 D-${esc(n.ddlnDayCnt)}</span>`);
+
+  const fs = n.fieldsStatus || {};
+  // ② 자격요건
+  let elig = n.eligibility ? esc(n.eligibility) :
+    `<span style="color:#94a3b8">본문에서 자격요건을 자동 추출하지 못했습니다. 첨부 공고문 원문에서 확인하세요.</span>`;
+  const riskNote = n.employmentRisk
+    ? `<div class="hint" style="background:#fef3c7;color:#92400e">⚠ 겸업 체크: 개인사업자·상근·전담·용역계약 등이 요구되는 공고로 보입니다. 포스코DX 재직 상태에서 계약 형태를 원문으로 확인하세요.</div>`
+    : emp.some(e=>e.startsWith('재직자'))
+      ? `<div class="hint" style="background:#ecfdf5;color:#065f46">✓ 재직자 병행이 쉬운 유형(평가·심의·자문·멘토·강사)으로 분류됩니다. 위촉 방식·활동 시간을 원문에서 확인하세요.</div>`
+      : `<div class="hint">겸업·계약 형태가 본문에서 명확히 확인되지 않았습니다. ‘상근/전담/개인사업자’ 요구 여부를 원문에서 확인하세요.</div>`;
+
+  // ③ 제출서류 체크리스트
+  const docs = n.documents || [];
+  const done = checksOf(n.id);
+  const docHTML = docs.length ? `<ul class="checklist">${docs.map((d,i)=>`
+      <li class="${done.includes(d)?'done':''}"><input type="checkbox" data-doc="${esc(d)}" ${done.includes(d)?'checked':''}>
+      <span>${esc(d)}</span></li>`).join('')}</ul>`
+    : `<p style="color:#94a3b8">제출서류 목록을 자동 추출하지 못했습니다.${n.attachments&&n.attachments.length?' 첨부 공고문에서 확인하세요.':''}</p>`;
+
+  // ④ 마감
+  const deadline = [];
+  if(n.applyStart) deadline.push(`<dt>접수시작</dt><dd>${esc(n.applyStart)}</dd>`);
+  if(n.applyEnd) deadline.push(`<dt>접수마감</dt><dd><b>${esc(n.applyEnd)}</b> <span class="dday ${ddayClass(n)}" style="margin-left:4px">${esc(n.ddayLabel)}</span></dd>`);
+  if(n.deadlineText) deadline.push(`<dt>원문표기</dt><dd>${esc(n.deadlineText)}</dd>`);
+  if(!n.applyEnd && !n.deadlineText) deadline.push(`<dt>마감</dt><dd>원문 확인 필요 (자동 추출 불가)</dd>`);
+
+  // ⑤ 교육
+  const edus = n.educations || [];
+  const eduHTML = edus.length ? edus.map((e,i)=>`
+      <div class="edu-card">
+        <div class="t">${esc(e.title)}</div>
+        <div class="m">${esc(e.org||'')}${e.periodEnd?` · 접수 ${esc(e.periodEnd)}까지`:''}</div>
+        <div class="why">${esc((n.educationReasons||[])[i] || '연관 교육')}${n.prerequisiteEdu?' · 이수·수료 요건 확인':''}</div>
+        <div class="links" style="margin-top:6px">
+          <a href="${esc(e.url)}" target="_blank" rel="noopener">교육 원문 ↗</a>
+        </div>
+      </div>`).join('')
+    : `<p style="color:#94a3b8">이 공고에 직접 연결되는 교육·양성과정은 수집된 자료에서 확인되지 않았습니다.</p>`;
+
+  // ⑥ 링크·첨부
+  const atts = (n.attachments||[]).map(a => `<div class="docrow"><span>📎 ${esc(a.name||'첨부파일')}</span>${a.url?`<a class="go" href="${esc(a.url)}" target="_blank" rel="noopener">열기</a>`:''}</div>`).join('');
+
+  $('#sheetBody').innerHTML = `
+    <div class="pillrow">${pills.join('')}</div>
+    ${!n.hasDetail ? `<div class="block warn" style="margin-bottom:11px">
+      <p style="font-size:12.8px">이 공고는 <b>목록 정보(제목·기관·마감일)만</b> 수집했습니다. 사업내용·자격요건·제출서류는 원문 공고문에서 확인하세요.</p>
+      <div class="actions" style="margin-top:9px"><a class="btn primary" href="${esc(n.url)}" target="_blank" rel="noopener">원문에서 확인 ↗</a></div>
+    </div>` : ''}
+
+    <div class="block">
+      <h4><span class="num">1</span> 어떤 사업인지</h4>
+      ${n.summary ? `<p>${esc(n.summary)}</p>` : `<p style="color:#94a3b8">사업 개요를 자동 수집하지 못했습니다. 원문에서 확인하세요.</p>`}
+      ${n.applyMethod?`<div class="hint"><b>신청 방법</b> · ${esc(n.applyMethod)}</div>`:''}
+      ${n.contact?`<div class="hint"><b>문의</b> · ${esc(n.contact)}</div>`:''}
+    </div>
+
+    <div class="block ${n.employmentRisk?'warn':(emp.some(e=>e.startsWith('재직자'))?'ok':'')}">
+      <h4><span class="num">2</span> 자격요건 · 겸업 체크</h4>
+      <p>${elig}</p>
+      ${riskNote}
+    </div>
+
+    <div class="block">
+      <h4><span class="num">3</span> 제출서류 체크리스트 <span style="font-weight:600;color:#94a3b8;font-size:11px">${docs.length?`${done.length}/${docs.length}`:''}</span></h4>
+      ${docHTML}
+      ${atts?`<div class="hint" style="padding:0;background:#fff"><b style="display:block;padding:8px 9px 2px">첨부파일</b>${atts}</div>`:''}
+    </div>
+
+    <div class="block">
+      <h4><span class="num">4</span> 접수 마감</h4>
+      <dl class="kv">${deadline.join('')}</dl>
+      ${!n.applyEnd?`<div class="hint">구조화된 마감일이 없어 추정하지 않았습니다. 원문 표현을 그대로 표시합니다.</div>`:''}
+    </div>
+
+    <div class="block">
+      <h4><span class="num">5</span> 연관 추천 교육</h4>
+      ${eduHTML}
+    </div>
+
+    <div class="block ok">
+      <h4><span class="num">6</span> 원문 · 신청</h4>
+      <div class="actions">
+        <a class="btn primary" href="${esc(n.url)}" target="_blank" rel="noopener">공고 원문 열기 ↗</a>
+        ${n.applyUrl?`<a class="btn secondary" href="${esc(n.applyUrl)}" target="_blank" rel="noopener">신청 페이지 ↗</a>`:''}
+      </div>
+      ${n.sourceUrl?`<div class="hint">원기관 공고: <a href="${esc(n.sourceUrl)}" target="_blank" rel="noopener">${esc(n.sourceUrl)}</a></div>`:''}
+      <div class="src-note">
+        출처: ${esc(n.sourceLabel)}${n.board?` · ${esc(n.board)}`:''} · ${esc(n.url)}<br>
+        4대 정보 중 ${Object.values(fs).filter(Boolean).length}/4 자동 추출${n.detailNote?` · ${esc(n.detailNote)}`:''}. 태그·요약은 자동 분류이며, 지원 가능 여부의 최종 판단은 원문 기준입니다.
+      </div>
+    </div>`;
+
+  // 체크리스트 이벤트
+  $$('#sheetBody input[data-doc]').forEach(cb => {
+    cb.onchange = () => {
+      const arr = new Set(checksOf(n.id));
+      if(cb.checked) arr.add(cb.dataset.doc); else arr.delete(cb.dataset.doc);
+      setChecks(n.id, Array.from(arr));
+      cb.closest('li').classList.toggle('done', cb.checked);
+      renderDocs();
+    };
+  });
+
+  $('#scrim').classList.add('on');
+  $('#sheet').classList.add('on');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSheet(){
+  $('#scrim').classList.remove('on');
+  $('#sheet').classList.remove('on');
+  document.body.style.overflow = '';
+  state.current = null;
+}
+$('#scrim').onclick = closeSheet;
+$('#btnClose').onclick = closeSheet;
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ closeSheet(); $('#infoModal').classList.remove('on'); } });
+
+$('#btnSave').onclick = () => {
+  const n = state.current; if(!n) return;
+  const arr = new Set(store.get(SAVED_KEY, []));
+  if(arr.has(n.id)){ arr.delete(n.id); $('#btnSave').textContent='☆'; $('#btnSave').classList.remove('saved-on'); toast('스크랩 해제'); }
+  else { arr.add(n.id); $('#btnSave').textContent='★'; $('#btnSave').classList.add('saved-on'); toast('내 서류함에 저장'); }
+  store.set(SAVED_KEY, Array.from(arr));
+  renderDocs();
+};
+
+/* ================= 내 서류함 ================= */
+const COMMON_DOCS = ['사업자등록증','이력서(경력기술서)','경력증명서','경영지도사 등록증','지도실적 증명서','개인정보 수집·이용 동의서','자격증 사본','통장 사본','주민등록등본'];
+function totalChecked(){
+  let n = 0;
+  state.notices.forEach(x => n += checksOf(x.id).length);
+  return n;
+}
+function renderDocs(){
+  const general = store.get('radar:general', []);
+  $('#commonList').innerHTML = COMMON_DOCS.map(d => `
+    <label class="docrow"><input type="checkbox" data-common="${esc(d)}" ${general.includes(d)?'checked':''}>
+      <span>${esc(d)}</span></label>`).join('');
+  $$('#commonList input').forEach(cb => cb.onchange = () => {
+    const s = new Set(store.get('radar:general', []));
+    cb.checked ? s.add(cb.dataset.common) : s.delete(cb.dataset.common);
+    store.set('radar:general', Array.from(s));
+  });
+
+  const groups = [];
+  state.notices.forEach(n => {
+    const c = checksOf(n.id);
+    if(c.length) groups.push({n, c});
+  });
+  $('#checkedGroups').innerHTML = groups.length ? `
+    <div class="panel-head" style="box-shadow:none;background:transparent;border:0;padding:8px 2px"><h2 style="font-size:14px">공고별 체크한 서류 <span style="color:#94a3b8;font-weight:600">${groups.length}건</span></h2></div>
+    ${groups.map(({n,c}) => `
+      <div class="group">
+        <h3>${esc(n.title)}</h3>
+        <div class="g-meta">${esc(n.org||'')} · ${esc(n.sourceLabel)} · 마감 ${esc(n.applyEnd||n.deadlineText||'원문확인')}</div>
+        ${c.map(d=>`<div class="docrow"><span>☑ ${esc(d)}</span><button class="go" data-open="${esc(n.id)}">공고 보기</button></div>`).join('')}
+      </div>`).join('')}` : '';
+
+  const saved = store.get(SAVED_KEY, []);
+  const savedItems = state.notices.filter(n => saved.includes(n.id));
+  $('#savedGroup').innerHTML = savedItems.length ? `
+    <div class="panel-head" style="box-shadow:none;background:transparent;border:0;padding:8px 2px"><h2 style="font-size:14px">스크랩한 공고 <span style="color:#94a3b8;font-weight:600">${savedItems.length}건</span></h2></div>
+    ${savedItems.map(n => `
+      <div class="group">
+        <h3>${esc(n.title)}</h3>
+        <div class="g-meta">${esc(n.org||'')} · ${esc(n.ddayLabel||'')} · ${esc(n.applyEnd||n.deadlineText||'')}</div>
+        <button class="chip" data-open="${esc(n.id)}">상세 보기</button>
+      </div>`).join('')}` : '';
+  $$('#panel-docs [data-open]').forEach(b => b.onclick = () => openDetail(b.dataset.open));
+  $('#docCount').textContent = totalChecked();
+}
+
+/* ================= 추천 교육 ================= */
+function renderEdu(){
+  const list = state.educations.filter(e => e.isCourse).sort((a,b) =>
+    ((a.closed?1:0) - (b.closed?1:0)) || ((b._linked||0) - (a._linked||0)));
+  $('#eduList').innerHTML = list.length ? list.map(e => `
+    <article class="edu-item">
+      <div class="pillrow" style="margin:0">
+        <span class="tag edu">${esc(e.board||'교육')}</span>
+        ${Array.from(new Set((e.tags||[]).filter(t=>t!==(e.board||'')&&t!=='교육공지'&&t!=='법정교육공지'))).slice(0,3).map(t=>`<span class="tag ax">${esc(t)}</span>`).join('')}
+        ${e._linked?`<span class="tag gray">관련 공고 ${e._linked}</span>`:''}
+        ${e.closed?`<span class="tag risk">마감</span>`:''}
+      </div>
+      <h3>${esc(e.title)}</h3>
+      <div class="m">${esc(e.org||'')}${e.periodEnd?` · 접수 ${esc(e.periodEnd)}까지`:''}${e.date?` · 등록 ${esc(e.date)}`:''}</div>
+      ${e.summary?`<p style="margin:0;font-size:12.3px;color:#64748b">${esc(e.summary)}</p>`:''}
+      <div class="links"><a href="${esc(e.url)}" target="_blank" rel="noopener">원문 보기 ↗</a></div>
+    </article>`).join('')
+    : `<div class="empty"><strong>수집된 교육과정이 없습니다</strong>collect.py를 실행하면 지도사회 교육공지·법정교육 등 실제 교육 데이터가 채워집니다.</div>`;
+}
+
+/* ================= 탭 ================= */
+function switchTab(tab){
+  state.tab = tab;
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#panel-notices').hidden = tab !== 'notices';
+  $('#panel-docs').hidden = tab !== 'docs';
+  $('#panel-edu').hidden = tab !== 'edu';
+  if(tab === 'docs') renderDocs();
+  if(tab === 'edu') renderEdu();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+$$('.tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+/* ================= 정보 모달 ================= */
+function renderInfo(){
+  const s = state.meta.stats || {};
+  const src = s.bySource || {};
+  const rows = Object.entries(src).map(([k,v]) => `<li>${esc(k)} — <b>${v}</b>건</li>`).join('');
+  $('#infoBody').innerHTML = `
+    <p><b>수집 시각</b> ${esc((state.meta.collectedAt||'').replace('T',' '))}</p>
+    <ul>${rows}</ul>
+    <p><b>자동 추출 현황</b> · 자격요건 ${s.withEligibility||0}건 · 제출서류 ${s.withDocuments||0}건 · 교육 매칭 ${s.withEducation||0}건</p>
+    <p><b>수집원</b></p>
+    <ul>${(state.meta.sources||[]).map(x=>`<li>${esc(x.name)} — <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url)}</a><br><span style="color:#64748b">${esc(x.note)}</span></li>`).join('')}</ul>
+    <p style="color:#64748b">${esc(state.meta.license||'')}</p>
+    <p style="color:#64748b">첨부 공고문이 HWP(바이너리)·이미지뿐인 경우 본문 자동 추출이 되지 않아 “원문 확인”으로 표시합니다. 마감일은 구조화된 필드만 사용하며 임의 추정하지 않습니다.</p>`;
+}
+$('#btnInfo').onclick = () => $('#infoModal').classList.add('on');
+$('#infoClose').onclick = () => $('#infoModal').classList.remove('on');
+$('#infoModal').onclick = e => { if(e.target.id === 'infoModal') $('#infoModal').classList.remove('on'); };
+
+/* ================= 시작 ================= */
+if(DATA){
+  boot(DATA);
+} else {
+  fetch('data/notices.json').then(r => r.json()).then(notices => {
+    return fetch('data/educations.json').then(r => r.json()).then(educations =>
+      fetch('data/meta.json').then(r => r.json()).then(meta => ({notices, educations, meta})));
+  }).then(d => boot(d)).catch(() => {
+    $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1"><strong>데이터를 불러오지 못했습니다</strong>collect.py를 실행해 data.js를 만들거나, 로컬 서버로 열어 주세요.</div>`;
+  });
+}
+/* PWA: 로컬 서버(http/https)에서만 서비스워커 등록. 파일로 열면 조용히 건너뜀 */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+})();
+</script>
+</body>
+</html>

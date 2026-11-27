@@ -1,0 +1,16 @@
+{
+  "name": "경영지도사 · AX 공고 레이더",
+  "short_name": "공고 레이더",
+  "description": "경영지도사·AX 전문가를 위한 사업공고 레이더 — 전문가 모집, 기업지원, AX·DX 공고를 4대 핵심정보와 함께.",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0b2545",
+  "orientation": "portrait-primary",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

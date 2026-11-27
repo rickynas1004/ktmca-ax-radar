@@ -1,0 +1,46 @@
+{
+  "collectedAt": "2026-11-27T13:00:50+09:00",
+  "today": "2026-11-27",
+  "stats": {
+    "total": 2177,
+    "bySource": {
+      "기업마당": 1317,
+      "K-Startup": 182,
+      "소상공인24": 530,
+      "한국경영기술지도사회": 120,
+      "소상공인24(지자체)": 28
+    },
+    "ax": 207,
+    "d7": 376,
+    "expert": 68,
+    "expertSafe": 61,
+    "employmentRisk": 26,
+    "withEducation": 281,
+    "withEligibility": 385,
+    "withDocuments": 185,
+    "educations": 165
+  },
+  "sources": [
+    {
+      "name": "한국경영기술지도사회",
+      "url": "https://www.kmtca.or.kr/?p=23",
+      "note": "컨설팅 공지·교육공지·법정교육공지·협회공지 게시판"
+    },
+    {
+      "name": "K-Startup",
+      "url": "https://www.k-startup.go.kr/web/contents/rss/bizpbanc-ongoing.do",
+      "note": "공개 RSS + 상세 HTML"
+    },
+    {
+      "name": "소상공인24",
+      "url": "https://www.sbiz24.kr/",
+      "note": "비로그인 JSON API(/api/pbanc/sbiz24PbancList)"
+    },
+    {
+      "name": "기업마당",
+      "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200View.do",
+      "note": "전체 목록 엑셀 + 상세 HTML + 첨부(HWPX/PDF) 본문"
+    }
+  ],
+  "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. 요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다."
+}

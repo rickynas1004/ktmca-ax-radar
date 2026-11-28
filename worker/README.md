@@ -46,6 +46,25 @@ openssl rand -base64 32 | npx wrangler secret put BOOTSTRAP_SECRET  # 최초 관
 openssl rand -base64 32 | npx wrangler secret put UPLOAD_SECRET     # 수집기 업로드용
 ```
 
+### 3-1) 메일 발송 설정 (아이디 찾기 · 비밀번호 재설정) — 하나만 있으면 됩니다
+
+| 방식 | 필요한 값 | 발송 |
+|---|---|---|
+| Google Apps Script 웹 앱 | `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_SECRET`(선택) | `POST` JSON `{to, subject, text, html, secret}` |
+| Brevo | `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`(선택) | `POST https://api.brevo.com/v3/smtp/email` |
+| Resend | `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`(선택) | `POST https://api.resend.com/emails` |
+| 로컬 테스트 | `MAIL_TEST_MODE=true` (운영에서는 무시) | 실제 발송 대신 KV `mail:outbox:*` 에 1시간 보관 |
+
+```bash
+npx wrangler secret put MAIL_WEBHOOK_URL
+npx wrangler secret put MAIL_WEBHOOK_SECRET
+```
+
+앱스크립트 웹 앱은 `doPost`에서 `secret` 을 확인하고 `ContentService.createTextOutput('{"ok":true}')` 를 돌려주면 됩니다.
+`redirect: 'follow'`(기본 `fetch`)로 302를 따라가야 `{"ok":true}` 를 받습니다.
+설정이 없으면 `/api/find-id`·`/api/forgot-password` 는 `503 mail_unavailable` 로 답합니다(계정 존재 여부는 드러나지 않음).
+설정 상태는 `GET /api/health` 의 `mail` 항목에서 확인할 수 있습니다(비밀값은 나오지 않음).
+
 ### 4) 배포
 
 ```bash
@@ -97,17 +116,23 @@ RADAR_UPLOAD_SECRET=<UPLOAD_SECRET 값> python3 collect.py \
 
 | 메서드 | 경로 | 권한 | 설명 |
 |---|---|---|---|
-| GET | `/api/health` | 공개 | 상태·마지막 업로드 정보 |
+| GET | `/api/health` | 공개 | 상태·마지막 업로드 정보·메일 설정 상태 |
 | POST | `/api/login` | 공개 | `{username,password}` → `{token, user}` |
+| POST | `/api/register` | 공개 | `{username,displayName,email,password}` → 바로 세션 발급 |
+| POST | `/api/find-id` | 공개 | `{email}` → 등록된 이메일이면 아이디 안내 메일(응답은 항상 동일) |
+| POST | `/api/forgot-password` | 공개 | `{username,email}` → 6자리 인증코드 메일(응답은 항상 동일) |
+| POST | `/api/reset-password` | 공개 | `{username,code,newPassword}` → 새 비밀번호 저장·기존 세션 무효 |
 | GET | `/api/me` | 로그인 | 내 정보·세션 만료 |
+| PATCH | `/api/me` · POST `/api/me/profile` | 로그인 | 이름·이메일·비밀번호 수정(이메일 변경은 현재 비밀번호 확인) |
 | POST | `/api/me/password` | 로그인 | 현재 비번 확인 후 변경(새 토큰 발급, 다른 기기 세션 무효) |
 | GET | `/api/notices` | 로그인 | KV `radar_payload` (`meta`, `notices`, `courses`) |
 | GET | `/api/admin/users` | 관리자 | 사용자 목록(해시·솔트 제외) |
-| POST | `/api/admin/users` | 관리자 | 사용자 추가 `{username,displayName,password,role}` |
-| PATCH | `/api/admin/users/:username` | 관리자 | 이름·권한·활성·비밀번호 재설정 |
+| POST | `/api/admin/users` | 관리자 | 사용자 추가 `{username,displayName,email?,password,role}` |
+| PATCH | `/api/admin/users/:username` | 관리자 | 이름·이메일·권한·활성·비밀번호 재설정 |
 | DELETE | `/api/admin/users/:username` | 관리자 | 사용자 삭제(자기 자신 불가) |
 | POST | `/api/admin/notices` | 관리자 또는 `X-Upload-Secret` | 공고 데이터 업로드 |
 | POST | `/api/bootstrap` | `X-Bootstrap-Secret` | 최초 관리자 1회 생성(이후 409) |
+| GET | `/api/_mail/outbox` | 테스트 전용 | `MAIL_TEST_MODE` + 비운영에서만 열리는 발송 아웃박스 |
 
 오류는 `{ ok:false, error:"code", message:"한국어 안내" }` 형태로 돌려줍니다.
 
@@ -121,6 +146,12 @@ RADAR_UPLOAD_SECRET=<UPLOAD_SECRET 값> python3 collect.py \
   권한·활성 상태는 매 요청 KV에서 다시 읽습니다(권한 회수·계정 중지가 즉시 반영).
 - **세션 무효화**: 비밀번호 변경/관리자 재설정 시 `tokenVersion` 을 올려 다른 기기의 토큰을 즉시 만료.
 - **무차별 대입**: 같은 아이디+IP로 10회 실패하면 10분간 429. 없는 아이디도 같은 시간이 걸리도록 더미 해시 계산.
+- **계정 찾기(이메일)**: 응답 문구가 계정·이메일 존재 여부를 드러내지 않습니다. 아이디 찾기는 IP 20회/시간·이메일 5회/시간,
+  비밀번호 재설정은 IP 20회/10분·아이디 5회/10분으로 제한합니다.
+- **재설정 코드**: 6자리 숫자를 `SHA-256(아이디:솔트:코드)` 로만 저장(KV TTL 600초, 최대 5회). 성공 시 코드 삭제 +
+  `tokenVersion` 증가로 모든 기존 세션 무효화. 5회를 넘기면 그 코드는 잠깁니다.
+- **이메일 인덱스**: `email:<정규화 이메일>` → 아이디. 가입·본인 수정·관리자 수정·삭제 때 함께 맞추고,
+  비밀번호 재설정의 복구 통로라 본인이 이메일을 바꿀 때는 현재 비밀번호를 확인합니다.
 - **자가 보호**: 자기 자신 삭제·권한 해제·비활성화 불가, 마지막 관리자 보호.
 - **전송**: 응답은 `Cache-Control: no-store`, `Vary: Origin`. 허용 목록 밖 오리진은 403 + CORS 헤더 미부여.
 - **서비스워커**: `/api/*` 와 외부 오리진은 절대 캐시하지 않습니다(`sw.js`).
@@ -132,9 +163,9 @@ RADAR_UPLOAD_SECRET=<UPLOAD_SECRET 값> python3 collect.py \
 cd apps/kmtca-radar/worker
 npm install                     # 최초 1회 (wrangler)
 
-npm test                        # 92개: Node 인프로세스(메모리 KV)
-npm run test:http               # 92개: 실제 workerd + Miniflare KV (wrangler dev 자동 기동)
-python3 test/e2e.py             # 50개: 실제 Chromium 으로 로그인·관리자 UI 검증
+npm test                        # 152개: Node 인프로세스(메모리 KV)
+npm run test:http               # 152개: 실제 workerd + Miniflare KV (wrangler dev 자동 기동)
+python3 test/e2e.py             # 73개: 실제 Chromium 으로 로그인·관리자·아이디 찾기·비밀번호 재설정 UI 검증
 ```
 
 `test/e2e.py` 는 임시 앱 사본(`work/e2e/`)을 만들고, `wrangler dev`(8789)와 정적 서버(8010/8011)를

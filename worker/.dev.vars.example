@@ -1,0 +1,18 @@
+# 로컬 개발용 시크릿 예시 — `cp .dev.vars.example .dev.vars` 로 복사해 값을 채운다.
+# (.dev.vars 는 git 에 올리지 않는다)
+TOKEN_SECRET="local-dev-token-secret-0123456789abcdef"
+BOOTSTRAP_SECRET="test-bootstrap-secret"
+UPLOAD_SECRET="test-upload-secret"
+
+# 로컬 테스트: 실제 메일을 보내지 않고 KV 아웃박스(mail:outbox:*)에 남긴다.
+# wrangler dev 에서 ENVIRONMENT 는 wrangler.toml [vars] 값(production)을 덮어쓴다.
+ENVIRONMENT="development"
+MAIL_TEST_MODE="true"
+
+# 실제 메일 발송을 로컬에서 시험하려면 위 두 줄을 지우고 아래 중 하나를 채운다.
+# MAIL_WEBHOOK_URL="https://script.google.com/macros/s/.../exec"
+# MAIL_WEBHOOK_SECRET="..."
+# BREVO_API_KEY="xkeysib-..."
+# RESEND_API_KEY="re_..."
+# MAIL_FROM="no-reply@example.com"
+# MAIL_FROM_NAME="한국경영기술지도사 정보 레이더"

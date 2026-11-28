@@ -33,7 +33,24 @@ const env = {
   UPLOAD_SECRET: 'test-upload-secret',
   ENVIRONMENT: 'local-test',
   SESSION_TTL: '604800',
+  // 실제 메일을 보내지 않고 KV 아웃박스에 남겨 테스트가 인증코드를 읽는다
+  MAIL_TEST_MODE: 'true',
 };
+
+/** 테스트 아웃박스에서 최근 메일을 읽는다(최신순) */
+async function readMail(to) {
+  const want = to ? String(to).toLowerCase() : '';
+  const out = [];
+  for (const [k, v] of env.RADAR_KV.map.entries()) {
+    if (!k.startsWith('mail:outbox:')) continue;
+    let rec;
+    try { rec = JSON.parse(v); } catch { continue; }
+    if (want && String(rec.to || '').toLowerCase() !== want) continue;
+    out.push(rec);
+  }
+  out.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+  return out;
+}
 
 async function call(method, path, { token, body, headers = {}, origin } = {}) {
   const h = new Headers(headers);
@@ -53,6 +70,8 @@ async function call(method, path, { token, body, headers = {}, origin } = {}) {
 const { failures } = await runSuite(call, {
   uploadSecret: env.UPLOAD_SECRET,
   bootstrapSecret: env.BOOTSTRAP_SECRET,
+  mailTest: true,
+  readMail,
 });
 
 /* ---------- 반복 횟수 설정(PBKDF2_ITERATIONS) 동작 확인 ----------

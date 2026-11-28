@@ -66,9 +66,21 @@ try {
     return { status: res.status, headers: res.headers, data };
   }
 
+  // `wrangler dev` 는 .dev.vars 의 MAIL_TEST_MODE 를 읽는다(운영 설정에서는 503 → 실패로 드러남)
+  async function readMail(to) {
+    const qs = new URLSearchParams({ limit: '50' });
+    if (to) qs.set('to', to);
+    const res = await fetch(`${BASE}/api/_mail/outbox?${qs}`);
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => null);
+    return (data && data.mails) || [];
+  }
+
   const { failures } = await runSuite(call, {
     uploadSecret: process.env.UPLOAD_SECRET || 'test-upload-secret',
     bootstrapSecret: process.env.BOOTSTRAP_SECRET || 'test-bootstrap-secret',
+    mailTest: true,
+    readMail,
   });
   shutdown();
   process.exit(failures ? 1 : 0);

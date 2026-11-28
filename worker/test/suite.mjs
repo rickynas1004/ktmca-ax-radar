@@ -396,9 +396,268 @@ export async function runSuite(call, opts = {}) {
   /* ---------- 12. 없는 경로 ---------- */
   {
     status('404: 없는 API', await call('GET', '/api/nope', { headers: bearer(state.adminToken) }), 404);
-    status('405: 지원하지 않는 메서드', await call('PUT', '/api/admin/users/kim', {
+    status('405: 지원하지 않는 메서드', await call('PUT', '/api/admin/users/choi', {
       headers: bearer(state.adminToken),
     }), 405);
+  }
+
+  /* ---------- 13. 이메일 · 아이디 찾기 · 비밀번호 재설정 ---------- */
+  {
+    const readMail = opts.readMail || (async () => []);
+    const MAIL_NOT_READY = 'mail_unavailable';
+    const codeFrom = (mails) => {
+      for (const m of mails) {
+        const hit = /(?:^|[^0-9])(\d{6})(?:[^0-9]|$)/.exec(String(m.text || ''));
+        if (hit) return hit[1];
+      }
+      return null;
+    };
+
+    // 가입: 이메일 필수
+    status('register: 이메일 없음 → 400', await call('POST', '/api/register', {
+      body: { username: 'noemail', displayName: '이메일없음', password: 'noemail-pass-1234' },
+    }), 400);
+    status('register: 잘못된 이메일 → 400', await call('POST', '/api/register', {
+      body: { username: 'noemail', displayName: '이메일없음', email: 'not-an-email', password: 'noemail-pass-1234' },
+    }), 400);
+
+    const reg = await call('POST', '/api/register', {
+      body: { username: 'sora', displayName: '김소라', email: '  Sora@Example.COM ', password: 'sora-pass-1234' },
+    });
+    status('register: 이메일 포함 가입 → 201', reg, 201);
+    eq('register: 이메일 소문자 정규화', reg.data.user.email, 'sora@example.com');
+    ok('register: 해시·솔트 미노출', !('hash' in reg.data.user) && !('salt' in reg.data.user));
+    state.soraToken = reg.data.token;
+
+    status('register: 같은 이메일(대소문자 다름) → 409', await call('POST', '/api/register', {
+      body: { username: 'sora2', displayName: '김소라2', email: 'SORA@example.com', password: 'sora2-pass-1234' },
+    }), 409);
+
+    // 아이디 찾기
+    if (opts.mailTest) {
+      const before = (await readMail('sora@example.com')).length;
+      const find = await call('POST', '/api/find-id', { body: { email: 'sora@example.com' } });
+      status('find-id: 등록된 이메일 → 200', find, 200);
+      eq('find-id: 안내 문구 고정', find.data.message, '등록된 이메일이라면 아이디 안내 메일을 보냈습니다.');
+      const mails = await readMail('sora@example.com');
+      ok('find-id: 메일 1통 발송(테스트 아웃박스)', mails.length === before + 1, `${before} → ${mails.length}`);
+      const mail = mails[0] || {};
+      ok('find-id: 메일 본문에 아이디', String(mail.text || '').includes('sora'), String(mail.text || '').slice(0, 80));
+      ok('find-id: 메일 제목', String(mail.subject || '').includes('아이디'), String(mail.subject || ''));
+      ok('find-id: 메일 본문에 비밀번호 없음', !/비밀번호\s*[:：]/.test(String(mail.text || '')));
+
+      const beforeUnknown = (await readMail('nobody@example.com')).length;
+      const unknown = await call('POST', '/api/find-id', { body: { email: 'nobody@example.com' } });
+      status('find-id: 없는 이메일도 200', unknown, 200);
+      eq('find-id: 없는 이메일 응답 동일', unknown.data.message, find.data.message);
+      ok('find-id: 없는 이메일엔 메일 없음',
+        (await readMail('nobody@example.com')).length === beforeUnknown);
+
+      // 대소문자 섞인 이메일도 같은 계정을 찾는다
+      const upper = await call('POST', '/api/find-id', { body: { email: 'SORA@Example.Com' } });
+      status('find-id: 대소문자 무관 조회 → 200', upper, 200);
+    } else {
+      status('find-id: 메일 미설정 → 503', await call('POST', '/api/find-id', {
+        body: { email: 'sora@example.com' },
+      }), 503);
+    }
+
+    status('find-id: 이메일 형식 오류 → 400', await call('POST', '/api/find-id', { body: { email: 'nope' } }), 400);
+    status('find-id: 이메일 누락 → 400', await call('POST', '/api/find-id', { body: {} }), 400);
+
+    // 비밀번호 재설정 1단계
+    const wrongEmail = await call('POST', '/api/forgot-password', {
+      body: { username: 'sora', email: 'other@example.com' },
+    });
+    status('forgot: 이메일 불일치 → 200(동일 응답)', wrongEmail, 200);
+    eq('forgot: 불일치 응답 문구 고정', wrongEmail.data.message,
+      '등록된 아이디와 이메일이 일치하면 인증코드를 보냈습니다. 메일함을 확인하세요.');
+
+    const forgot = await call('POST', '/api/forgot-password', {
+      body: { username: 'sora', email: 'sora@example.com' },
+    });
+    status('forgot: 일치 → 200', forgot, 200);
+    eq('forgot: 성공 응답도 같은 문구', forgot.data.message, wrongEmail.data.message);
+
+    let code = null;
+    if (opts.mailTest) code = codeFrom(await readMail('sora@example.com'));
+    ok('forgot: 메일에서 6자리 인증코드 확인', !!code, String(code));
+
+    status('forgot: 아이디 누락 → 400', await call('POST', '/api/forgot-password', {
+      body: { email: 'sora@example.com' },
+    }), 400);
+
+    // 2단계 — 잘못된 코드
+    const wrongCode = code === '000000' ? '111111' : '000000';
+    const bad = await call('POST', '/api/reset-password', {
+      body: { username: 'sora', code: wrongCode, newPassword: 'sora-new-1234' },
+    });
+    status('reset: 잘못된 코드 → 400', bad, 400);
+    ok('reset: 남은 시도 횟수 안내', /회 더 시도/.test(String(bad.data.message || '')), String(bad.data.message));
+
+    status('reset: 짧은 새 비밀번호 → 400', await call('POST', '/api/reset-password', {
+      body: { username: 'sora', code: code || '123456', newPassword: 'short' },
+    }), 400);
+    status('reset: 코드 형식 오류 → 400', await call('POST', '/api/reset-password', {
+      body: { username: 'sora', code: 'abc', newPassword: 'sora-new-1234' },
+    }), 400);
+
+    if (opts.mailTest) {
+      const okReset = await call('POST', '/api/reset-password', {
+        body: { username: 'sora', code, newPassword: 'sora-new-1234' },
+      });
+      status('reset: 올바른 코드 → 200', okReset, 200);
+      ok('reset: 기존 세션 무효화', (await call('GET', '/api/me', { headers: bearer(state.soraToken) })).status === 401);
+      status('reset: 옛 비밀번호 로그인 → 401', await call('POST', '/api/login', {
+        body: { username: 'sora', password: 'sora-pass-1234' },
+      }), 401);
+      const reLogin = await call('POST', '/api/login', {
+        body: { username: 'sora', password: 'sora-new-1234' },
+      });
+      status('reset: 새 비밀번호 로그인 → 200', reLogin, 200);
+      state.soraToken = reLogin.data.token;
+      eq('reset: mustChangePassword=false', reLogin.data.user.mustChangePassword, false);
+
+      const reuse = await call('POST', '/api/reset-password', {
+        body: { username: 'sora', code, newPassword: 'sora-again-1234' },
+      });
+      status('reset: 같은 코드 재사용 → 400', reuse, 400);
+    }
+
+    // 관리자 이메일 먼저 등록해 두고, 남의 이메일과 겹치는 경우를 시험한다
+    const bossEmail = await call('PATCH', '/api/admin/users/boss', {
+      headers: bearer(state.adminToken), body: { email: 'boss@example.com' },
+    });
+    status('admin: 관리자 이메일 등록 → 200', bossEmail, 200);
+    eq('admin: 관리자 이메일', bossEmail.data.user.email, 'boss@example.com');
+
+    // 내 정보에서 이메일 등록·변경
+    status('me: 이메일 변경에 현재 비번 없음 → 400', await call('PATCH', '/api/me', {
+      headers: bearer(state.soraToken),
+      body: { email: 'sora.new@example.com' },
+    }), 400);
+    status('me: 이메일 변경에 현재 비번 틀림 → 400', await call('PATCH', '/api/me', {
+      headers: bearer(state.soraToken),
+      body: { email: 'sora.new@example.com', currentPassword: 'wrong-pass-1234' },
+    }), 400);
+
+    const changedEmail = await call('PATCH', '/api/me', {
+      headers: bearer(state.soraToken),
+      body: { email: 'Sora.New@Example.com', currentPassword: 'sora-new-1234' },
+    });
+    status('me: 이메일 변경 → 200', changedEmail, 200);
+    eq('me: 변경된 이메일 정규화', changedEmail.data.user.email, 'sora.new@example.com');
+    ok('me: changes 에 email', (changedEmail.data.changes || []).includes('email'), JSON.stringify(changedEmail.data.changes));
+
+    status('me: 남의 이메일로 변경 → 409', await call('PATCH', '/api/me', {
+      headers: bearer(state.soraToken),
+      body: { email: 'boss@example.com', currentPassword: 'sora-new-1234' },
+    }), 409);
+
+    if (opts.mailTest) {
+      const beforeNew = (await readMail('sora.new@example.com')).length;
+      await call('POST', '/api/find-id', { body: { email: 'sora.new@example.com' } });
+      ok('me: 새 이메일로 아이디 찾기 가능',
+        (await readMail('sora.new@example.com')).length === beforeNew + 1);
+
+      const beforeOld = (await readMail('sora@example.com')).length;
+      await call('POST', '/api/find-id', { body: { email: 'sora@example.com' } });
+      ok('me: 옛 이메일 인덱스 정리', (await readMail('sora@example.com')).length === beforeOld);
+    }
+
+    // 관리자: 이메일 포함 생성·수정
+    const createdEmail = await call('POST', '/api/admin/users', {
+      headers: bearer(state.adminToken),
+      body: { username: 'choi', displayName: '최지인', email: 'choi@example.com', password: 'kim-pass-1234', role: 'user' },
+    });
+    status('admin: 이메일 포함 사용자 추가 → 201', createdEmail, 201);
+    eq('admin: 응답에 이메일', createdEmail.data.user.email, 'choi@example.com');
+
+    status('admin: 이메일 중복 생성 → 409', await call('POST', '/api/admin/users', {
+      headers: bearer(state.adminToken),
+      body: { username: 'choi2', displayName: '최지인2', email: 'choi@example.com', password: 'kim2-pass-1234' },
+    }), 409);
+
+    status('admin: 잘못된 이메일 → 400', await call('POST', '/api/admin/users', {
+      headers: bearer(state.adminToken),
+      body: { username: 'choi3', displayName: '최지인3', email: 'choi3@', password: 'kim3-pass-1234' },
+    }), 400);
+
+    const patchedEmail = await call('PATCH', '/api/admin/users/choi', {
+      headers: bearer(state.adminToken),
+      body: { email: 'choi.team@example.com' },
+    });
+    status('admin: 이메일 수정 → 200', patchedEmail, 200);
+    eq('admin: 수정된 이메일', patchedEmail.data.user.email, 'choi.team@example.com');
+
+    const listEmails = await call('GET', '/api/admin/users', { headers: bearer(state.adminToken) });
+    ok('admin: 목록에 이메일 포함', listEmails.data.users.every(u => 'email' in u),
+      JSON.stringify(listEmails.data.users[0]));
+
+    // 관리자도 이메일 삭제(빈 값) 가능
+    const cleared = await call('PATCH', '/api/admin/users/choi', {
+      headers: bearer(state.adminToken),
+      body: { email: '' },
+    });
+    status('admin: 이메일 비우기 → 200', cleared, 200);
+    eq('admin: 이메일 비움', cleared.data.user.email, null);
+
+    if (opts.mailTest) {
+      const beforeDel = (await readMail('choi.team@example.com')).length;
+      await call('PATCH', '/api/admin/users/choi', {
+        headers: bearer(state.adminToken), body: { email: 'choi.team@example.com' },
+      });
+      await call('DELETE', '/api/admin/users/choi', { headers: bearer(state.adminToken) });
+      await call('POST', '/api/find-id', { body: { email: 'choi.team@example.com' } });
+      ok('admin: 사용자 삭제 후 이메일 인덱스 정리',
+        (await readMail('choi.team@example.com')).length === beforeDel);
+    } else {
+      await call('DELETE', '/api/admin/users/choi', { headers: bearer(state.adminToken) });
+    }
+
+    // 인증코드 시도 횟수 제한 (5회)
+    if (opts.mailTest) {
+      const reg2 = await call('POST', '/api/register', {
+        body: { username: 'han', displayName: '한지훈', email: 'han@example.com', password: 'han-pass-1234' },
+      });
+      status('register: 두 번째 사용자 → 201', reg2, 201);
+      await call('POST', '/api/forgot-password', { body: { username: 'han', email: 'han@example.com' } });
+      const hanCode = codeFrom(await readMail('han@example.com'));
+      const wrong = hanCode === '000000' ? '111111' : '000000';
+      let last = null;
+      for (let i = 0; i < 4; i++) {
+        last = await call('POST', '/api/reset-password', {
+          body: { username: 'han', code: wrong, newPassword: 'han-new-1234' },
+        });
+      }
+      status('reset: 4번째 오답까지 400', last, 400);
+      const fifth = await call('POST', '/api/reset-password', {
+        body: { username: 'han', code: wrong, newPassword: 'han-new-1234' },
+      });
+      status('reset: 5번째 오답 → 429 잠금', fifth, 429);
+      const locked = await call('POST', '/api/reset-password', {
+        body: { username: 'han', code: hanCode || '123456', newPassword: 'han-new-1234' },
+      });
+      status('reset: 잠긴 뒤 정답도 429', locked, 429);
+
+      // 메일 폭탄 방지 — 같은 사용자에게 5회 넘게 요청하면 429
+      const rl = await call('POST', '/api/register', {
+        body: { username: 'ratelimit', displayName: '제한시험', email: 'rl@example.com', password: 'rl-pass-1234' },
+      });
+      status('register: 요청제한 시험 사용자 → 201', rl, 201);
+      let rlLast = null;
+      for (let i = 0; i < 6; i++) {
+        rlLast = await call('POST', '/api/forgot-password', {
+          body: { username: 'ratelimit', email: 'rl@example.com' },
+        });
+      }
+      status('forgot: 같은 사용자 6회째 → 429', rlLast, 429);
+    }
+
+    // 테스트 아웃박스는 테스트 모드가 아니면 열리지 않는다
+    if (!opts.mailTest) {
+      status('outbox: 테스트 모드 아님 → 404', await call('GET', '/api/_mail/outbox'), 404);
+    }
   }
 
   console.log(`\n=== ${results.length - failures}/${results.length} 통과 ===`);

@@ -14,6 +14,7 @@
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,8 +65,11 @@ def prepare_dirs():
 
     legacy_dir = WORK / "legacy-app"
     legacy_dir.mkdir()
-    for f in ["index.html", "sw.js", "config.js", "manifest.json", "icon-192.png", "icon-512.png"]:
+    for f in ["index.html", "sw.js", "manifest.json", "icon-192.png", "icon-512.png"]:
         shutil.copy2(APP_DIR / f, legacy_dir / f)
+    # 공개(레거시) 모드는 apiBase 가 비어 있어야 성립한다 — 운영 주소가 든 config.js 는 복사하지 않는다
+    (legacy_dir / "config.js").write_text(
+        "window.RADAR_CONFIG = { apiBase: \"\" };\n", encoding="utf-8")
     for f in ["data.js"]:
         os.symlink(APP_DIR / f, legacy_dir / f)
     for d in ["data"]:
@@ -176,7 +180,7 @@ def main():
             check("계정 표시(이름)", page.inner_text("#whoName") == "나종철", page.inner_text("#whoName"))
             check("계정 표시(권한)", page.inner_text("#whoRole") == "관리자")
             check("관리자에게 사용자 관리 버튼", page.is_visible("#btnAdminUsers"))
-            check("비밀번호 변경 버튼", page.is_visible("#btnChangePw"))
+            check("내 정보 수정 버튼", page.is_visible("#btnProfile"))
             check("대시보드 통계 렌더", page.locator("#dash .stat").count() >= 8,
                   str(page.locator("#dash .stat").count()))
             check("상단 부제에 수집 건수", "건" in page.inner_text("#subtitle"), page.inner_text("#subtitle"))
@@ -217,13 +221,16 @@ def main():
 
             page.click("#btnAddUser")
             page.wait_for_selector("#userFormView", state="visible")
+            check("관리자 폼에 이메일 입력란", page.is_visible("#ufEmail"))
             page.fill("#ufId", "friend1")
             page.fill("#ufName", "지인 하나")
+            page.fill("#ufEmail", "friend1@example.com")
             page.fill("#ufPw", "friend1-pass-1234")
             page.select_option("#ufRole", "user")
             page.click("#ufSave")
             page.wait_for_selector('#usersBody [data-edit="friend1"]', timeout=10000)
             check("사용자 추가", "지인 하나" in page.inner_text("#usersBody"))
+            check("사용자 목록에 이메일 표시", "friend1@example.com" in page.inner_text("#usersBody"))
             page.screenshot(path=str(SHOTS / "05-admin-users.png"))
 
             # 이름/권한 수정
@@ -256,14 +263,14 @@ def main():
 
             page.fill("#loginPw", "friend1-reset-9999")
             page.click("#loginBtn")
-            page.wait_for_selector("#pwModal.on", timeout=20000)
-            check("초기 비번 로그인 시 변경 모달 자동 표시", page.is_visible("#pwModal"))
-            page.fill("#pwCurrent", "friend1-reset-9999")
-            page.fill("#pwNew", "friend1-final-0001")
-            page.fill("#pwNew2", "friend1-final-0001")
-            page.click("#pwSubmit")
-            page.wait_for_selector("#pwModal", state="hidden", timeout=15000)
-            check("본인 비밀번호 변경 성공", not page.is_visible("#pwModal"))
+            page.wait_for_selector("#profileModal.on", timeout=20000)
+            check("초기 비번 로그인 시 변경 모달 자동 표시", page.is_visible("#profileModal"))
+            page.fill("#pfCurrent", "friend1-reset-9999")
+            page.fill("#pfNew", "friend1-final-0001")
+            page.fill("#pfNew2", "friend1-final-0001")
+            page.click("#pfSubmit")
+            page.wait_for_selector("#profileModal", state="hidden", timeout=15000)
+            check("본인 비밀번호 변경 성공", not page.is_visible("#profileModal"))
             page.wait_for_timeout(500)
             check("일반 사용자에게 사용자 관리 버튼 숨김", not page.is_visible("#btnAdminUsers"))
             check("일반 사용자도 공고 열람", page.locator("#list .card").count() > 0)
@@ -277,19 +284,19 @@ def main():
             page.click("#loginBtn")
             page.wait_for_selector("#list .card", timeout=20000)
 
-            page.click("#btnChangePw")
-            page.wait_for_selector("#pwModal.on")
-            page.fill("#pwCurrent", "wrong-current")
-            page.fill("#pwNew", "boss-new-5678")
-            page.fill("#pwNew2", "boss-new-5678")
-            page.click("#pwSubmit")
-            page.wait_for_selector("#pwErr", state="visible", timeout=8000)
-            check("현재 비번 틀림 → 모달 오류", "현재 비밀번호" in page.inner_text("#pwErr"))
+            page.click("#btnProfile")
+            page.wait_for_selector("#profileModal.on")
+            page.fill("#pfCurrent", "wrong-current")
+            page.fill("#pfNew", "boss-new-5678")
+            page.fill("#pfNew2", "boss-new-5678")
+            page.click("#pfSubmit")
+            page.wait_for_selector("#pfErr", state="visible", timeout=8000)
+            check("현재 비번 틀림 → 모달 오류", "현재 비밀번호" in page.inner_text("#pfErr"))
 
-            page.fill("#pwCurrent", ADMIN_PW)
-            page.click("#pwSubmit")
-            page.wait_for_selector("#pwModal", state="hidden", timeout=15000)
-            check("관리자 본인 비번 변경", not page.is_visible("#pwModal"))
+            page.fill("#pfCurrent", ADMIN_PW)
+            page.click("#pfSubmit")
+            page.wait_for_selector("#profileModal", state="hidden", timeout=15000)
+            check("관리자 본인 비번 변경", not page.is_visible("#profileModal"))
 
             page.reload(wait_until="domcontentloaded")
             page.wait_for_selector("#list .card", timeout=30000)
@@ -344,6 +351,153 @@ def main():
                   str(m.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")))
             m.screenshot(path=str(SHOTS / "09-mobile-dashboard.png"))
             ctx3.close()
+
+            # ---------- 8-2. 이메일 · 아이디 찾기 · 비밀번호 재설정 ----------
+            ctx4 = browser.new_context(viewport={"width": 1280, "height": 900}, locale="ko-KR")
+            p4 = ctx4.new_page()
+            e4 = []
+            p4.on("pageerror", lambda e: e4.append(str(e)))
+            p4.on("dialog", lambda d: d.accept())
+            p4.goto(APP_URL + "/index.html", wait_until="domcontentloaded")
+            p4.wait_for_selector("#gate", state="visible", timeout=15000)
+
+            check("게이트에 아이디 찾기 링크", p4.is_visible("#lnkFindId"))
+            check("게이트에 비밀번호 재설정 링크", p4.is_visible("#lnkForgotPw"))
+            p4.screenshot(path=str(SHOTS / "10-gate-links.png"))
+
+            # 회원가입 — 이메일 필수
+            p4.click("#tabRegister")
+            p4.wait_for_selector("#registerForm", state="visible")
+            check("회원가입 폼에 이메일 입력란", p4.is_visible("#regEmail"))
+            p4.fill("#regId", "friend2")
+            p4.fill("#regName", "지인 둘")
+            p4.fill("#regEmail", "Friend2@Example.com")
+            p4.fill("#regPw", "friend2-pass-1234")
+            p4.fill("#regPw2", "friend2-pass-1234")
+            p4.screenshot(path=str(SHOTS / "11-register-email.png"))
+            p4.click("#registerBtn")
+            p4.wait_for_selector("#list .card", timeout=30000)
+            check("이메일 포함 회원가입 → 바로 로그인",
+                  (not p4.is_visible("#gate")) and p4.inner_text("#whoName") == "지인 둘",
+                  p4.inner_text("#whoName"))
+
+            # 내 정보 수정 — 이메일 표시·변경(현재 비밀번호 필요)
+            p4.click("#btnProfile")
+            p4.wait_for_selector("#profileModal.on", timeout=8000)
+            check("내 정보에 이메일 표시", p4.input_value("#pfEmail") == "friend2@example.com",
+                  p4.input_value("#pfEmail"))
+            p4.fill("#pfEmail", "friend2.new@example.com")
+            p4.fill("#pfCurrent", "friend2-pass-1234")
+            p4.screenshot(path=str(SHOTS / "12-profile-email.png"))
+            p4.click("#pfSubmit")
+            p4.wait_for_selector("#profileModal", state="hidden", timeout=20000)
+            p4.click("#btnProfile")
+            p4.wait_for_selector("#profileModal.on", timeout=8000)
+            check("이메일 변경 반영", p4.input_value("#pfEmail") == "friend2.new@example.com",
+                  p4.input_value("#pfEmail"))
+            p4.click("#profileClose")
+            p4.wait_for_selector("#profileModal", state="hidden")
+
+            p4.click("#btnLogout")
+            p4.wait_for_selector("#gate", state="visible", timeout=15000)
+
+            # 아이디 찾기
+            p4.click("#lnkFindId")
+            p4.wait_for_selector("#recoverView", state="visible", timeout=8000)
+            check("아이디 찾기 화면 전환", p4.is_visible("#findIdForm") and not p4.is_visible("#loginForm"))
+            p4.fill("#findEmail", "friend2.new@example.com")
+            p4.screenshot(path=str(SHOTS / "13-find-id.png"))
+            p4.click("#findIdBtn")
+            p4.wait_for_selector("#findIdOk", state="visible", timeout=20000)
+            check("아이디 찾기 안내 문구", "아이디 안내 메일" in p4.inner_text("#findIdOk"),
+                  p4.inner_text("#findIdOk"))
+            try:
+                box = requests.get(WORKER_URL + "/api/_mail/outbox",
+                                   params={"to": "friend2.new@example.com"}, timeout=30).json()
+                id_mail = box.get("mails", [])
+            except Exception as exc:      # noqa: BLE001
+                id_mail = []
+                print("아웃박스 조회 실패:", exc, flush=True)
+            check("아이디 안내 메일 실제 발송(테스트 아웃박스)",
+                  any("friend2" in (m.get("text") or "") for m in id_mail),
+                  str([m.get("subject") for m in id_mail]))
+
+            # 비밀번호 재설정 (1단계 → 2단계)
+            p4.click("#recoverBack")
+            p4.wait_for_selector("#loginForm", state="visible", timeout=8000)
+            p4.click("#lnkForgotPw")
+            p4.wait_for_selector("#forgotForm", state="visible", timeout=8000)
+            p4.fill("#forgotId", "friend2")
+            p4.fill("#forgotEmail", "friend2.new@example.com")
+            p4.screenshot(path=str(SHOTS / "14-forgot-form.png"))
+            p4.click("#forgotBtn")
+            p4.wait_for_selector("#resetForm", state="visible", timeout=20000)
+            check("인증코드 입력 단계로 전환", p4.is_visible("#resetCode"))
+            check("재설정 화면에 아이디 표시", p4.input_value("#resetId2") == "friend2")
+
+            code = None
+            try:
+                box = requests.get(WORKER_URL + "/api/_mail/outbox",
+                                   params={"to": "friend2.new@example.com"}, timeout=30).json()
+                for m in box.get("mails", []):
+                    found = re.findall(r"(?<!\d)(\d{6})(?!\d)", m.get("text") or "")
+                    if found:
+                        code = found[0]
+                        break
+            except Exception as exc:      # noqa: BLE001
+                print("아웃박스 조회 실패:", exc, flush=True)
+            check("재설정 메일에서 6자리 인증코드 확인", bool(code), str(code))
+
+            wrong = "000000" if code != "000000" else "111111"
+            p4.fill("#resetCode", wrong)
+            p4.fill("#resetPw", "friend2-new-1234")
+            p4.fill("#resetPw2", "friend2-new-1234")
+            p4.click("#resetBtn")
+            p4.wait_for_selector("#resetErr", state="visible", timeout=15000)
+            check("잘못된 인증코드 차단", "올바르지" in p4.inner_text("#resetErr"), p4.inner_text("#resetErr"))
+            p4.screenshot(path=str(SHOTS / "15-reset-wrong-code.png"))
+
+            p4.fill("#resetCode", code or "")
+            p4.click("#resetBtn")
+            p4.wait_for_selector("#loginForm", state="visible", timeout=20000)
+            check("재설정 후 로그인 화면 복귀", p4.input_value("#loginId") == "friend2",
+                  p4.input_value("#loginId"))
+            check("재설정 완료 안내", "재설정" in p4.inner_text("#loginOk"), p4.inner_text("#loginOk"))
+            p4.screenshot(path=str(SHOTS / "16-reset-done.png"))
+
+            p4.fill("#loginPw", "friend2-new-1234")
+            p4.click("#loginBtn")
+            p4.wait_for_selector("#list .card", timeout=30000)
+            check("새 비밀번호로 로그인", not p4.is_visible("#gate"))
+
+            p4.click("#btnLogout")
+            p4.wait_for_selector("#gate", state="visible", timeout=15000)
+            p4.fill("#loginId", "friend2")
+            p4.fill("#loginPw", "friend2-pass-1234")
+            p4.click("#loginBtn")
+            p4.wait_for_selector("#loginErr", state="visible", timeout=10000)
+            check("재설정 후 옛 비밀번호 거부", "올바르지" in p4.inner_text("#loginErr"))
+            check("이메일·복구 흐름 페이지 오류 없음", not e4, " | ".join(e4[:3]))
+            ctx4.close()
+
+            # ---------- 8-3. 모바일: 게이트 링크와 복구 화면 ----------
+            ctx5 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                       is_mobile=True, has_touch=True, locale="ko-KR")
+            m2 = ctx5.new_page()
+            merr = []
+            m2.on("pageerror", lambda e: merr.append(str(e)))
+            m2.goto(APP_URL + "/index.html", wait_until="domcontentloaded")
+            m2.wait_for_selector("#gate", state="visible", timeout=15000)
+            check("모바일: 아이디 찾기·비밀번호 재설정 링크", m2.is_visible("#lnkFindId") and m2.is_visible("#lnkForgotPw"))
+            m2.screenshot(path=str(SHOTS / "17-mobile-gate.png"))
+            m2.click("#lnkForgotPw")
+            m2.wait_for_selector("#recoverView", state="visible", timeout=8000)
+            check("모바일: 가로 스크롤 없음",
+                  m2.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+                  str(m2.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")))
+            m2.screenshot(path=str(SHOTS / "18-mobile-recover.png"))
+            check("모바일 복구 화면 오류 없음", not merr, " | ".join(merr[:3]))
+            ctx5.close()
 
             check("콘솔/페이지 오류 없음", not page_errors, " | ".join(page_errors[:3]))
 

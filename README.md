@@ -66,7 +66,10 @@ window.RADAR_CONFIG = { apiBase: "https://kmtca-radar-api.<계정>.workers.dev" 
   (`data.js`·`data/`·`worker/`·수집기·미리보기 이미지는 올리지 않는다). 해제 후 GitHub Pages 로 돌아가도 `config.js` 는 그대로다.
 - 백엔드·배포 절차·API·보안 설계: [`worker/README.md`](worker/README.md)
 - 수집 후 바로 업로드: `python3 collect.py --upload-url <Worker 주소>/api/admin/notices` (+ `RADAR_UPLOAD_SECRET`)
-- 관리자 화면: 로그인 후 헤더의 **사용자 관리** — 사용자 추가/이름·권한 수정/사용 중지/비밀번호 재설정/삭제
+- 관리자 화면: 로그인 후 헤더의 **사용자 관리** — 사용자 추가/이름·이메일·권한 수정/사용 중지/비밀번호 재설정/삭제
+- 계정 찾기: 로그인 화면 아래 **아이디 찾기**·**비밀번호 재설정** — 가입할 때 등록한 이메일로 안내 메일/6자리 인증코드를 받습니다.
+  회원가입에는 이메일이 필수이며, **내 정보 수정**에서 바꿀 수 있습니다(변경 시 현재 비밀번호 확인).
+  메일 발송은 Worker 시크릿(`MAIL_WEBHOOK_URL` 등)으로 켜며, 자세한 내용은 [`worker/README.md`](worker/README.md) 참고.
 
 > ⚠ 로그인 게이트는 **화면**만 가린다. 저장소에 올린 `data.js`·`data/*.json`(전체 공고 사본)은 Pages 주소로 직접 열린다.
 > 2026-11-28 인증 모드로 배포하면서 `data.js`·`data/notices.json`·`data/educations.json`·`data/meta.json` 을 **저장소 추적에서 제외**했다

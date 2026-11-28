@@ -604,6 +604,7 @@ RECRUIT_EXPERT_RE = re.compile(
 CORP_RECRUIT_RE = re.compile(
     r"((?:수행기관|운영기관|공급기업|위탁기관|컨설팅기관|전문기관|운영사|감리기관|회계기관|지정기관|수탁기관)"
     r"[^,。\n]{0,18}?(?:모집|선정|공모|공고))"
+    r"|((?:운영\s*)?파트너(?:스|기관)?\s*(?:추가\s*)?(?:모집|선정|공고))"
     r"|(입찰\s*(?:공고|재공고)|용역\s*(?:입찰|계약|공고)|사업자\s*선정|운영자\s*선정|위탁\s*운영)")
 CORP_TITLE_RE = CORP_RECRUIT_RE
 BENEFICIARY_RE = re.compile(

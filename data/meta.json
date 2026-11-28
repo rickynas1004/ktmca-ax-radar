@@ -1,5 +1,5 @@
 {
-  "collectedAt": "2026-11-28T11:18:01+09:00",
+  "collectedAt": "2026-11-28T11:28:33+09:00",
   "today": "2026-11-28",
   "stats": {
     "total": 2119,
@@ -27,11 +27,11 @@
     "undated": 223,
     "expert": 44,
     "expertOpenDated": 3,
-    "corpOpenDated": 8,
+    "corpOpenDated": 10,
     "expertSafe": 44,
     "expertQualified": 19,
-    "corp": 131,
-    "corpOpen": 79,
+    "corp": 133,
+    "corpOpen": 81,
     "closed": 360,
     "employmentRisk": 9,
     "withEducation": 309,

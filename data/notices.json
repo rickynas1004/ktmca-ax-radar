@@ -15540,12 +15540,15 @@
   "hasDetail": true,
   "prerequisiteEdu": false,
   "nature": [
-   "기타"
+   "수행기관·법인참여"
   ],
-  "primaryNature": "기타",
+  "primaryNature": "수행기관·법인참여",
+  "employment": [
+   "사업자·법인 참여"
+  ],
   "employmentRisk": false,
   "expertQualified": false,
-  "fit": "참고",
+  "fit": "법인·기관 참여 검토",
   "dday": 6,
   "closed": false,
   "ddayLabel": "D-6",
@@ -25996,12 +25999,16 @@
    "AI"
   ],
   "nature": [
+   "수행기관·법인참여",
    "교육"
   ],
-  "primaryNature": "교육",
+  "primaryNature": "수행기관·법인참여",
+  "employment": [
+   "사업자·법인 참여"
+  ],
   "employmentRisk": false,
   "expertQualified": false,
-  "fit": "내 교육",
+  "fit": "법인·기관 참여 검토",
   "educationIds": [
    "edu:sba:notice:6e0a59dd-26df-f111-b404-d4f5ef4a1e33",
    "edu:sba:notice:ecc484a3-69de-f111-b404-d4f5ef4a1e33"

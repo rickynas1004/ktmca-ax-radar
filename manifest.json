@@ -1,7 +1,7 @@
 {
-  "name": "경영지도사 · AX 공고 레이더",
-  "short_name": "공고 레이더",
-  "description": "경영지도사·AX 전문가를 위한 사업공고 레이더 — 전문가 모집, 기업지원, AX·DX 공고를 4대 핵심정보와 함께.",
+  "name": "한국경영기술지도사 정보 레이더 (KTMC Info.Radar)",
+  "short_name": "KTMC Info.Radar",
+  "description": "한국경영기술지도사(KTMC)·AX 전문가를 위한 사업공고 정보 레이더 — 전문가 모집, 기업지원, AX·DX 공고를 4대 핵심정보와 함께.",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",

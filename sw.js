@@ -1,4 +1,4 @@
-/* 경영지도사·AX 공고 레이더 — 오프라인 캐시 (로컬 서버·https 에서만 동작) */
+/* 한국경영기술지도사 정보 레이더 (KTMC Info.Radar) — 오프라인 캐시 (로컬 서버·https 에서만 동작) */
 /* 주의
    - 캐시 이름을 바꾸면 이전 캐시가 지워지고 새 파일을 받는다.
    - /api/* 요청(로그인·공고·사용자 관리)은 절대 캐시하지 않는다. 서비스워커가
@@ -6,7 +6,7 @@
    - 외부 오리진(Cloudflare Worker API)도 캐시하지 않는다.
    - index.html·config.js 는 네트워크 우선(실패 시 캐시).
    - 인증 모드 전환 후 data.js 는 저장소에서 빠졌으므로 미리 캐시 목록에 넣지 않는다(404 요청 방지). */
-const CACHE = 'kmtca-radar-v2026-11-28d';
+const CACHE = 'kmtca-radar-v2026-11-28e';
 const ASSETS = ['./index.html', './config.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

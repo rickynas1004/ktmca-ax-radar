@@ -60,6 +60,10 @@ window.RADAR_CONFIG = { apiBase: "https://kmtca-radar-api.<계정>.workers.dev" 
 ```
 
 - **현재 배포됨**: `https://kmtca-radar-api.rickynas7.workers.dev` (Cloudflare 계정 subdomain `rickynas7`, KV `RADAR_KV`)
+- **프론트 배포 — 임시 운영 주소(2026-11-28~)**: `https://ktmc-info-radar.pages.dev`
+  GitHub 계정 정지로 GitHub Pages 접속이 막혀, Cloudflare Pages(`ktmc-info-radar` 프로젝트, Direct Upload)에
+  정적 파일만 올려 운영한다. 올리는 파일: `index.html`·`config.js`·`manifest.json`·`sw.js`·`icon-*.png`·`404.html`
+  (`data.js`·`data/`·`worker/`·수집기·미리보기 이미지는 올리지 않는다). 해제 후 GitHub Pages 로 돌아가도 `config.js` 는 그대로다.
 - 백엔드·배포 절차·API·보안 설계: [`worker/README.md`](worker/README.md)
 - 수집 후 바로 업로드: `python3 collect.py --upload-url <Worker 주소>/api/admin/notices` (+ `RADAR_UPLOAD_SECRET`)
 - 관리자 화면: 로그인 후 헤더의 **사용자 관리** — 사용자 추가/이름·권한 수정/사용 중지/비밀번호 재설정/삭제

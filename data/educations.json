@@ -8,6 +8,7 @@
   "source": "NIA",
   "board": "입찰",
   "date": "2026-11-25",
+  "periodEnd": "2026-12-02",
   "summary": "기타 세부사항은 전자입찰 공고서에 첨부된 과업내용서, 내역서 등을 반드시 확인하시기 바랍니다. 우편번호 : 06578 주소 : 서울특별시 서초구 반포대로 217(반포동 520-3) 서울지방조달청 홈페이지 : http://www.pps.go.kr 전화번호 : 1588-0800 기술용역 입찰설명서 ( 긴급 ) ㆍ 용역관리번…",
   "tags": [
    "NIA"
@@ -33,7 +34,7 @@
  {
   "id": "edu:kdata:notice_01:39025",
   "noticeId": "kdata:notice_01:39025",
-  "title": "제목 2026년 데이터 표준계약서 및 안내서 활용 교육",
+  "title": "2026년 데이터 표준계약서 및 안내서 활용 교육",
   "org": "한국데이터산업진흥원",
   "url": "https://www.kdata.or.kr/kr/board/notice_01/boardView.do?bbsIdx=39025",
   "source": "KDATA",
@@ -69,11 +70,12 @@
   "source": "비즈니스지원단",
   "board": "공지",
   "date": "2026-08-20",
+  "periodEnd": "2026-08-28",
   "tags": [
    "비즈니스지원단"
   ],
   "isCourse": false,
-  "closed": false
+  "closed": true
  },
  {
   "id": "edu:bizlink:757",
@@ -84,11 +86,12 @@
   "source": "비즈니스지원단",
   "board": "공지",
   "date": "2026-08-07",
+  "periodEnd": "2026-08-17",
   "tags": [
    "비즈니스지원단"
   ],
   "isCourse": false,
-  "closed": false
+  "closed": true
  },
  {
   "id": "edu:bizlink:754",
@@ -114,11 +117,12 @@
   "source": "비즈니스지원단",
   "board": "공지",
   "date": "2025-10-29",
+  "periodEnd": "2025-11-02",
   "tags": [
    "비즈니스지원단"
   ],
   "isCourse": false,
-  "closed": false
+  "closed": true
  },
  {
   "id": "edu:winwin:54610",
@@ -137,6 +141,406 @@
   "closed": false
  },
  {
+  "id": "edu:sba:posting:eb5925e1-2aea-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:posting:eb5925e1-2aea-f111-b404-d4f5ef4a1e33",
+  "title": "2027년 상상비즈아카데미 5기 운영 파트너 모집",
+  "org": "서울경제진흥원 콘텐츠기반팀",
+  "url": "https://www.sba.seoul.kr/Pages/BusinessApply/PostingDetail.aspx?p=1&mid=eb5925e1-2aea-f111-b404-d4f5ef4a1e33",
+  "source": "SBA",
+  "board": "사업신청",
+  "periodEnd": "2026-12-18",
+  "tags": [
+   "SBA"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:926a7b0c-3bea-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:926a7b0c-3bea-f111-b404-d4f5ef4a1e33",
+  "title": "2027년 상상비즈아카데미 5기 운영 파트너 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=926a7b0c-3bea-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-27",
+  "periodEnd": "2026-12-18",
+  "summary": "2027년도 상상비즈아카데미 5기 운영 파트너 모집 서울특별시와 서울경제진흥원(SBA)은 콘텐츠분야 전문인력 양성을 통해 창조산업 육성에 기여하고자 ‘상상비즈아카데미’ 사업을 운영하고 있습니다. 교육과정을 함께 운영할 파트너 전문기관을 다음과 같이 모집하오니 많은 관심과 참여 바랍니다. □ 모집규모 : 8개 과정 총 5…",
+  "tags": [
+   "SBA",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:97c1dfa3-e6e7-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:97c1dfa3-e6e7-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 영등포캠퍼스 DX 3기 교육생 모집 연장",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=97c1dfa3-e6e7-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-25",
+  "summary": "꿈꾸는 개발자 데뷔코스, 새싹(SeSAC) 영등포캠퍼스 DX(AI융합) 3기 교육생 모집(연장) 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 핵심 인력의 양성과 일자리 연계를 위해 새싹 영등포캠퍼스 DX(AI융합) 3기 교육생을 모집하오니 많은 참여 바랍니다. ○ 새싹…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:5ef1e5c4-9ce8-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:5ef1e5c4-9ce8-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 동대문캠퍼스 SW 4기/DX 5기(2개 과정) 교육생 연장 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=5ef1e5c4-9ce8-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-25",
+  "periodEnd": "2026-12-08",
+  "summary": "꿈꾸는 개발자 데뷔코스, 새싹(SeSAC) 동대문캠퍼스 AI핵심(SW) 4기, AI융합(DX) 5기 교육생 모집 연장 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 SW, DX 전문 인력의 양성과 일자리 연계를 위해 새싹 동대문캠퍼스 교육생을 모집하오니 많은 참여 바랍니다. …",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:d41e2d55-f7e6-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:d41e2d55-f7e6-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 은평캠퍼스 SW/DX 5기 교육생 모집 연장",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=d41e2d55-f7e6-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-23",
+  "periodEnd": "2026-11-29",
+  "summary": "청년취업사관학교 새싹(SeSAC) 은평캠퍼스 SW/DX 5기 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가하고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 은평캠퍼스 SW/DX 5기 교육생을 모집 하오니 많은 참여 바랍니다. ○ 새싹(SeSAC, Se…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:d84e3ed2-0de7-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:d84e3ed2-0de7-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 서초캠퍼스 AI융합 4기 교육생 모집 연장",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=d84e3ed2-0de7-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-23",
+  "periodEnd": "2026-11-29",
+  "summary": "청년취업사관학교 새싹(SeSAC) 서초캠퍼스 AI 융합 4기 교육생 모집(추가) 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리연계를 위해 새싹 서초캠퍼스 AI 융합 4기 교육생을 모집하오니 많은 참여 바랍니다. ○ 새싹(SeSAC, …",
+  "tags": [
+   "SBA",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:2e0110d3-2be3-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:2e0110d3-2be3-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 광진캠퍼스 AI 융합 8기 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=2e0110d3-2be3-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-18",
+  "periodEnd": "2026-12-04",
+  "summary": "청년취업사관학교 새싹(SeSAC) 광진캠퍼스 AI 융합 8기 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 광진캠퍼스 AI 융합 8기 교육생을 모집 하오니 많은 참여 바랍니다. ○ 새싹(SeSAC, Se…",
+  "tags": [
+   "SBA",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:6e0a59dd-26df-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:6e0a59dd-26df-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 용산캠퍼스 AI융합(DX 8기) 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=6e0a59dd-26df-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-13",
+  "summary": "청년취업사관학교 새싹 (SeSAC) 용산캠퍼스 AI 융합 (DX 8 기 ) 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가하고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 용산캠퍼스 DX 8기 교육생을 모집 하오니 많은 참여 바랍니다.",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:ecc484a3-69de-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:ecc484a3-69de-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 영등포캠퍼스 AI융합(DX) 2기 교육생 연장 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=ecc484a3-69de-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-12",
+  "summary": "꿈꾸는 개발자 데뷔코스, 새싹(SeSAC) 영등포캠퍼스 DX(AI융합) 2기 교육생 모집(연장) 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 핵심 인력의 양성과 일자리 연계를 위해 새싹 영등포캠퍼스 DX(AI 융합) 2기 교육생을 모집하오니 많은 참여 바랍니다.",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:cc6d9cb8-0cdc-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:cc6d9cb8-0cdc-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 성동 AI융합(DX) 7기 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=cc6d9cb8-0cdc-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-09",
+  "periodEnd": "2026-12-06",
+  "summary": "청년취업사관학교 새싹(SeSAC) 성동캠퍼스 AI 융합 7기(디지털마케팅) 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 성동캠퍼스 AI 융합 6기(서비스기획 과정) 교육생을 모집 하오니 많은 참여 바랍…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:901f6ab0-07dc-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:901f6ab0-07dc-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 강북 AI융합(DX) 5기 2개 과정 교육생 모집_기간 연장",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=901f6ab0-07dc-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-09",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:34ecca89-bbd9-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:34ecca89-bbd9-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 금천 AI융합(DX) 8기 2개 과정 교육생 연장 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=34ecca89-bbd9-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-06",
+  "summary": "꿈꾸는 개발자 데뷔코스, 새싹(SeSAC) 금천캠퍼스 DX 8기 교육생 모집(연장) 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 핵심 인력의 양성과 일자리 연계를 위해 새싹 금천캠퍼스 DX 8기 교육생을 연장 모집하오니 많은 참여바랍니다. ○ 새싹(SeSAC, Seou…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:7bc551c8-bcd9-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:7bc551c8-bcd9-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 강서 AI 융합 9기 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=7bc551c8-bcd9-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-06",
+  "periodEnd": "2026-12-06",
+  "summary": "2026년 청년취업사관학교 새싹(SeSAC) 강서캠퍼스 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 강서 AI 융합 9기 교육생을 모집하오니 많은 참여 바랍니다. ○ 새싹(SeSAC, Seoul Sof…",
+  "tags": [
+   "SBA",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:0ddd04eb-b7d9-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:0ddd04eb-b7d9-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 강동 AI융합(DX) 8기(4개 과정) 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=0ddd04eb-b7d9-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-06",
+  "periodEnd": "2026-11-29",
+  "summary": "청년취업사관학교 새싹(SeSAC) 강동캠퍼스 AI 융합 8기 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 강동캠퍼스 AI 융합 8기 교육생을 모집 하오니 많은 참여 바랍니다. ○ 새싹(SeSAC, Se…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:3b47b681-b4d8-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:3b47b681-b4d8-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 성동캠퍼스 AI융합(DX) 7기 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=3b47b681-b4d8-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-05",
+  "periodEnd": "2026-12-01",
+  "summary": "청년취업사관학교 새싹(SeSAC) 성동캠퍼스 AI 융합 6기(데이터분석 과정) 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 성동캠퍼스 AI 융합 6기(서비스기획 과정) 교육생을 모집 하오니 많은 참여 …",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환",
+   "데이터"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:8d19a579-2fd8-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:8d19a579-2fd8-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 중랑캠퍼스 AI융합(DX) 3기(3개 과정) 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=8d19a579-2fd8-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-04",
+  "summary": "청년취업사관학교 새싹(SeSAC) 중랑캠퍼스 AI융합 3기 교육생 모집 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 관련 디지털 전문인력의 양성과 일자리 연계를 위해 새싹 중랑캠퍼스 AI융합 3기 교육생을 모집 하오니 많은 참여 바랍니다.",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:688bf421-90d6-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:688bf421-90d6-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 영등포캠퍼스 AI융합(DX) 3기 교육생 모집 (케이랩컴퍼니, 아르케)",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=688bf421-90d6-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-02",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:c6096e0f-72d3-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:c6096e0f-72d3-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 도봉캠퍼스 SW4기, DX6기 (6개 과정) 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=c6096e0f-72d3-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-02",
+  "periodEnd": "2026-11-29",
+  "summary": "청년취업사관학교 새싹(SeSAC) 도봉캠퍼스 교육생 모집 ○ 모집기간 : 2026. 11. 02.(월) ~ 11. 29.(일) 적격자 없을 경우, 일부 과정 추가 모집 예정 ○ 교육대상 : 만 15세 이상 서울 거주 취업준비생 ○ 모집과정 (AWS, OCI) 클라우드 엔지니어 양성 과정 (OCI) 데이터센터 엔지니어 양…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환",
+   "데이터",
+   "클라우드",
+   "디지털교육"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:d98f6e74-6cd3-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:d98f6e74-6cd3-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 강북캠퍼스 AI핵심(SW) 3기 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=d98f6e74-6cd3-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-02",
+  "periodEnd": "2026-11-28",
+  "summary": "청년취업사관학교 강북 SW 3기 교육생 모집 ○ 교육과정 : 현업 중심 풀스택 AI 개발 265H 실무교육 100H 프로젝트 프로젝트 + 포트폴리오 병행 ○ 모집대상 : 만 15세 이상, 서울시 거소자 누구나 타 지자체에 거주하는 서울 소재 대학(원)생 모집공고일로부터 3년 이내 서울 소재 대학(원) 졸업생 및 서울 소…",
+  "tags": [
+   "SBA",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:df4104c7-85d6-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:df4104c7-85d6-f111-b404-d4f5ef4a1e33",
+  "title": "꿈꾸는 개발자 데뷔코스, 새싹(SeSAC) 구로캠퍼스 AI융합(DX) 3기 교육생 모집(더블유앤지, 하이테커)",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=df4104c7-85d6-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-11-02",
+  "summary": "꿈꾸는 개발자 데뷔코스, 새싹(SeSAC) 구로캠퍼스 AI융합(DX) 3기 교육생 모집(더블유앤지, 하이테커) 서울특별시와 서울경제진흥원(SBA)은 디지털 경제로의 전환과 급속도로 수요가 증가되고 있는 AI 핵심 인력의 양성과 일자리 연계를 위해 새싹 구로캠퍼스 AI융합(DX) 3기 교육생을 모집하오니 많은 참여 바랍니…",
+  "tags": [
+   "SBA",
+   "AI",
+   "디지털전환"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
+  "id": "edu:sba:notice:4c24f2b2-6ed3-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:4c24f2b2-6ed3-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 금천캠퍼스 AI핵심(SW) 6기 교육생 모집 (업스테이지)",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=4c24f2b2-6ed3-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-10-30",
+  "periodEnd": "2026-11-26",
+  "summary": "청년취업사관학교 새싹(SeSAC) 금천캠퍼스 SW 6기 교육생 모집 ○ 모집대상 : 분야별 기초지식(레벨)을 갖춘 만 15세 이상의 서울시민 또는 서울에 거소를 둔 자로, 과정 수료 직후 개발자 또는 디지털 융합 인재로서 일자리(취·창업) 활동을 하고자 하는 분 서울소재 대학(원)생 모집 공고일로부터 최근 3년 이내 서…",
+  "tags": [
+   "SBA",
+   "AX",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": true
+ },
+ {
+  "id": "edu:sba:notice:4727c17f-92d2-f111-b404-d4f5ef4a1e33",
+  "noticeId": "sba:notice:4727c17f-92d2-f111-b404-d4f5ef4a1e33",
+  "title": "청년취업사관학교 새싹(SeSAC) 영등포캠퍼스 AI핵심(SW) 8기 교육생 모집",
+  "org": "서울경제진흥원",
+  "url": "https://www.sba.seoul.kr/Pages/CustomerCenter/NoticeDetail.aspx?id=4727c17f-92d2-f111-b404-d4f5ef4a1e33&s_op=&s_txt=",
+  "source": "SBA",
+  "board": "공지사항",
+  "date": "2026-10-28",
+  "tags": [
+   "SBA",
+   "AI"
+  ],
+  "isCourse": true,
+  "closed": false
+ },
+ {
   "id": "edu:kmtca:23:147408",
   "noticeId": "kmtca:23:147408",
   "title": "(경기도평생교육진흥원) 2025년 경기재도전학교 1기(무료) _접수마감",
@@ -145,12 +549,13 @@
   "source": "한국경영기술지도사회",
   "board": "컨설팅 공지",
   "date": "2025-05-12",
+  "periodEnd": "2025-05-18",
   "summary": "경기도 평생교육진흥원에서 주관하는 2025년 경기재도전학교 1기(무료)을 진행합니다. 많은 관심과 참여 부탁드립니다. □ 교육대상 : 재도전(취업/창업)을 희망하는 경기도민(만 19세이상/ 50명) □ 교육내용 : 취업/창업 직무교육, 전문가 컨설팅, 힐링(심리) 프로그램 □ 모집기간 : `25. 4. 30(수) ~ 5…",
   "tags": [
    "컨설팅 공지"
   ],
   "isCourse": false,
-  "closed": false
+  "closed": true
  },
  {
   "id": "edu:kmtca:23:144512",
@@ -177,12 +582,13 @@
   "source": "한국경영기술지도사회",
   "board": "컨설팅 공지",
   "date": "2024-05-24",
+  "periodEnd": "2024-05-31",
   "summary": "중소벤처기업부에서 주최하고, 한국벤처캐피탈협회에서 주관하는 2024년도 상반기「M&A 전략 및 실무」교육 계획을 다음과 같이 모집하고 있습니다. M&A 관련 기업 관계자 여러분들의 많은 참여를 바랍니다. <교육 개요> 2024.06.11.(화) 9:30~18:00 (약 7H) 장 소: OCC오송컨벤션센터 4층 대회의실 …",
   "tags": [
    "컨설팅 공지"
   ],
   "isCourse": false,
-  "closed": false
+  "closed": true
  },
  {
   "id": "edu:kmtca:28:160573",
@@ -209,11 +615,12 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-10-14",
+  "periodEnd": "2026-10-28",
   "tags": [
    "교육공지"
   ],
   "isCourse": false,
-  "closed": false
+  "closed": true
  },
  {
   "id": "edu:kmtca:28:158979",
@@ -224,7 +631,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-08-27",
-  "periodEnd": "2026-09-06",
   "summary": "※ 본 과정은 신청서를 제출해 주신 분들을 대상으로 인터뷰 후 교육생을 선정할 예정입니다. 온라인 교육 신청 바로가기 ☜ 클릭",
   "tags": [
    "교육공지"
@@ -241,7 +647,7 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-08-19",
-  "periodEnd": "2026-08-19",
+  "periodEnd": "2026-08-31",
   "tags": [
    "교육공지"
   ],
@@ -257,7 +663,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-07-15",
-  "periodEnd": "2026-08-07",
   "summary": "※ 일정 변경 : 기존 08.23(일) → 변경 08.22(토) 온라인 교육 신청 바로가기 ☜ 클릭",
   "tags": [
    "교육공지"
@@ -274,7 +679,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-06-23",
-  "periodEnd": "2026-07-06",
   "tags": [
    "교육공지",
    "AI",
@@ -308,7 +712,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-06-01",
-  "periodEnd": "2026-06-15",
   "tags": [
    "교육공지",
    "AX"
@@ -325,7 +728,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-05-26",
-  "periodEnd": "2026-06-08",
   "tags": [
    "교육공지",
    "AI"
@@ -342,7 +744,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-05-20",
-  "periodEnd": "2026-06-08",
   "tags": [
    "교육공지",
    "AI"
@@ -374,7 +775,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-04-24",
-  "periodEnd": "2026-05-18",
   "tags": [
    "교육공지",
    "데이터"
@@ -407,7 +807,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-03-30",
-  "periodEnd": "2026-04-13",
   "tags": [
    "교육공지",
    "AI",
@@ -425,7 +824,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-03-12",
-  "periodEnd": "2026-03-30",
   "tags": [
    "교육공지",
    "AI",
@@ -458,7 +856,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-03-10",
-  "periodEnd": "2026-03-23",
   "tags": [
    "교육공지",
    "AI",
@@ -476,7 +873,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-02-12",
-  "periodEnd": "2026-02-23",
   "tags": [
    "교육공지"
   ],
@@ -492,7 +888,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-02-02",
-  "periodEnd": "2026-02-23",
   "tags": [
    "교육공지"
   ],
@@ -508,7 +903,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2026-01-20",
-  "periodEnd": "2026-02-02",
   "tags": [
    "교육공지",
    "AX",
@@ -541,7 +935,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2025-12-02",
-  "periodEnd": "2025-12-15",
   "tags": [
    "교육공지"
   ],
@@ -573,7 +966,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2025-11-11",
-  "periodEnd": "2025-11-24",
   "summary": "※ 자세한 사항은 첨부파일 모집 공고문을 참고 부탁드립니다. 온라인 교육 신청 바로가기 ☜ 클릭",
   "tags": [
    "교육공지",
@@ -606,7 +998,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2025-10-27",
-  "periodEnd": "2025-11-10",
   "summary": "※ 자세한 사항은 첨부파일 모집 공고문을 참고 부탁드립니다. 온라인 교육 신청 바로가기 ☜ 클릭",
   "tags": [
    "교육공지"
@@ -623,7 +1014,6 @@
   "source": "한국경영기술지도사회",
   "board": "교육공지",
   "date": "2025-10-14",
-  "periodEnd": "2025-10-27",
   "tags": [
    "교육공지",
    "AI"
@@ -687,7 +1077,7 @@
   "source": "한국경영기술지도사회",
   "board": "법정교육공지",
   "date": "2026-10-07",
-  "periodEnd": "2026-10-07",
+  "periodEnd": "2026-10-18",
   "tags": [
    "법정교육공지"
   ],
@@ -703,6 +1093,7 @@
   "source": "한국경영기술지도사회",
   "board": "법정교육공지",
   "date": "2026-10-01",
+  "periodEnd": "2026-12-31",
   "tags": [
    "법정교육공지"
   ],
@@ -814,6 +1205,7 @@
   "source": "한국경영기술지도사회",
   "board": "법정교육공지",
   "date": "2026-03-10",
+  "periodEnd": "2026-06-11",
   "tags": [
    "법정교육공지"
   ],
@@ -874,7 +1266,7 @@
   "source": "한국경영기술지도사회",
   "board": "법정교육공지",
   "date": "2025-09-30",
-  "periodEnd": "2025-09-30",
+  "periodEnd": "2025-10-12",
   "tags": [
    "법정교육공지"
   ],
@@ -1151,7 +1543,7 @@
   "source": "한국경영기술지도사회",
   "board": "협회공지",
   "date": "2026-07-01",
-  "periodEnd": "2026-06-29",
+  "periodEnd": "2026-07-22",
   "summary": "ㅇ 전공 명칭: ESG·탄소경영전공(서비스융합경영학과) ㅇ 모집 인원: 00명 ㅇ 모집대상: 경영기술지도사, CMC 등 ㅇ 모집 기간: 2026.06.29 (월) 10:00 ~ 2026.07.22 (수) 15:00 ㅇ 공고 및 온라인 접수: https://www.hugs.ac.kr/site/admission/entran…",
   "tags": [
    "협회공지"
@@ -2580,6 +2972,7 @@
   "board": "교육·훈련",
   "date": "2026-11-17",
   "periodEnd": "2026-12-31",
+  "summary": "경북대학교 첨단정보통신융합산업기술원에서는 대구 앵커 사업 ‘3-2) 기업집적지 현장캠퍼스 운영’ 단위과제 수행과 관련하여 디지털전환을 통한 경쟁력 강화를 지원하고자 지원대상 기업을 모집합니다. ☞ 대구광역시에 본사, 지사, 공장, 연구소 중 하나 이상 소재 - 경북대 소속 인력(전임, 비전임 교수, 연구원 등) 및 기업…",
   "tags": [
    "기업마당",
    "디지털전환"
@@ -2661,6 +3054,7 @@
   "board": "교육·훈련",
   "date": "2026-07-01",
   "periodEnd": "2026-11-30",
+  "summary": "중소벤처기업부와 소상공인시장진흥공단에서는 급변하는 경영환경 속에 소상공인의 안정적 영업기반 확보와 자생력 제고를 위해 다음과 같이「2026년 찾아가는 1:1 교육사업」을 시행하오니, 관심 있는 분들의 많은 참여를 바랍니다. ☞ 소상공인 기본법 제2조에 따른 소상공인 ☞ 경영, 마케팅 등 분야별 전문인력(컨설턴트)이 소상…",
   "tags": [
    "기업마당"
   ],

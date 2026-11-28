@@ -87,6 +87,12 @@ def log(msg: str) -> None:
         print(msg, flush=True)
 
 
+def _stable_key(s: str) -> str:
+    """실행마다 달라지는 hash() 대신 고정된 짧은 키 (캐시 재사용)."""
+    import hashlib
+    return hashlib.md5((s or "").encode("utf-8")).hexdigest()[:10]
+
+
 def cache_path(key: str, ext: str = "html") -> str:
     safe = re.sub(r"[^0-9A-Za-z._-]+", "_", key)[:150]
     return os.path.join(CACHE_DIR, f"{safe}.{ext}")
@@ -178,6 +184,141 @@ def dday(end_iso: Optional[str]) -> Optional[int]:
 def shorten(s: str, n: int) -> str:
     s = re.sub(r"\s+", " ", (s or "")).strip()
     return s if len(s) <= n else s[: n - 1] + "…"
+
+
+# ----------------------------------------------------------------------------
+# 마감일 파싱 (본문 접수기간 · 제목 (~11.3 마감) · 11/24 마감)
+# ----------------------------------------------------------------------------
+# 2026. 11. 18. / 2026-11-18 / 2026년 11월 18일 / '26. 11. 11. / 11. 13. / 11/24
+_DEADLINE_TOKEN_RE = re.compile(
+    r"(?P<fy>20\d{2})\s*[.\-/년]\s*(?P<fm>\d{1,2})\s*[.\-/월]\s*(?P<fd>\d{1,2})"
+    r"|['’‘`]\s*(?P<sy>\d{2})\s*[.\-/]\s*(?P<sm>\d{1,2})\s*[.\-/]\s*(?P<sd>\d{1,2})"
+    r"|(?<![\d.])(?P<mm>\d{1,2})\s*[.\-/월]+\s*(?P<md>\d{1,2})(?![\d])"
+)
+
+# 접수기간·모집기간 처럼 '신청을 받는 기간'을 가리키는 표제만 본다.
+PERIOD_LABEL_RE = re.compile(
+    r"(?:접수|신청|모집|공모|응모|제출|등록|참가)"
+    r"[^\n:：]{0,10}?(?:기간|일정|기한|마감일)"
+)
+# 제목에 붙는 마감 표시 (~11.3 마감 / 11/24 마감 / ~5.16(목), 16시까지)
+TITLE_DEADLINE_MARK_RE = re.compile(r"[~∼〜]|마감|까지|D-\s*\d")
+
+
+def _resolve_ymd(y: int, m: int, d: int, ref: date) -> Optional[str]:
+    try:
+        cand = date(y, m, d)
+    except ValueError:
+        return None
+    return cand.isoformat()
+
+
+def _relative_ymd(m: int, d: int, ref: date) -> Optional[str]:
+    """연도가 없는 '11.16'·'11/24' → 기준일(등록일)의 해로 보고, 60일 넘게
+    과거면 연말·연초 표기를 감안해 다음 해로 넘긴다."""
+    if not (1 <= m <= 12 and 1 <= d <= 31):
+        return None
+    try:
+        cand = date(ref.year, m, d)
+    except ValueError:
+        return None
+    if cand < ref - timedelta(days=60):
+        try:
+            cand = date(ref.year + 1, m, d)
+        except ValueError:
+            return None
+    return cand.isoformat()
+
+
+def dates_in_text(s: str, ref: Optional[date] = None) -> List[str]:
+    """문자열에서 날짜를 등장 순서대로 뽑아 ISO 로 돌려준다."""
+    if not s:
+        return []
+    ref = ref or TODAY
+    out: List[str] = []
+    for m in _DEADLINE_TOKEN_RE.finditer(s):
+        val: Optional[str] = None
+        if m.group("fy"):
+            val = _resolve_ymd(int(m.group("fy")), int(m.group("fm")), int(m.group("fd")), ref)
+        elif m.group("sy"):
+            val = _resolve_ymd(2000 + int(m.group("sy")), int(m.group("sm")), int(m.group("sd")), ref)
+        else:
+            val = _relative_ymd(int(m.group("mm")), int(m.group("md")), ref)
+        if val and (not out or out[-1] != val):
+            out.append(val)
+    return out
+
+
+def parse_period_text(text: str, ref_iso: Optional[str] = None) -> Tuple[Optional[str], Optional[str], str]:
+    """본문에서 '접수기간 : 2026. 11. 11. ~ 2026. 11. 24. 18:00' 같은 줄을 찾아
+    (시작일, 마감일, 원문표기) 를 돌려준다."""
+    if not text:
+        return None, None, ""
+    try:
+        ref = date.fromisoformat(ref_iso) if ref_iso else TODAY
+    except ValueError:
+        ref = TODAY
+    for m in PERIOD_LABEL_RE.finditer(text):
+        seg = text[m.end(): m.end() + 200]
+        seg = seg.split("\n")[0]
+        lead = seg.lstrip(" :：-~∼〜•□*()[]\u3000")
+        # 표제 바로 뒤에 날짜가 와야 한다 ('신청 마감일인 2026. 11. 3. 기준 …' 같은 문장 제외)
+        if not re.match(r"(?:20\d{2}|['’‘`]\s*\d{2}|\d{1,2}\s*[.\-/월])", lead):
+            continue
+        ds = dates_in_text(lead, ref)
+        if not ds:
+            continue
+        seg = lead
+        raw = re.sub(r"\s+", " ", seg).strip(" :：-~∼•□*")
+        if len(ds) == 1 and re.search(r"부터", seg) and not re.search(r"[~∼〜]", seg):
+            # '2026. 11. 11.(수)부터 별도 마감 안내 시까지' — 날짜가 시작일일 뿐인 경우
+            return ds[0], None, shorten(raw, 80)
+        if len(ds) == 1 and re.search(r"(상시|수시|별도\s*마감|모집\s*완료|예산\s*소진|차수별)", seg):
+            return None, None, shorten(raw, 80)
+        start = ds[0] if len(ds) >= 2 else None
+        return start, ds[-1], shorten(raw, 80)
+    return None, None, ""
+
+
+def title_deadline(title: str, ref_iso: Optional[str] = None) -> Optional[str]:
+    """제목의 '(~11.3 마감)'·'(11/24 마감)'·'(~5.16(목), 16시까지)' 에서 마감일만."""
+    if not title or not TITLE_DEADLINE_MARK_RE.search(title):
+        return None
+    try:
+        ref = date.fromisoformat(ref_iso) if ref_iso else TODAY
+    except ValueError:
+        ref = TODAY
+    ds = dates_in_text(title, ref)
+    return ds[-1] if ds else None
+
+
+def resolve_deadline(rec: Dict[str, Any], body_text: str = "") -> None:
+    """구조화된 마감일이 없을 때 본문 접수기간 → 제목 표기 순으로 채운다.
+    마감일이 없어도 원문 표기(deadlineText)는 남긴다."""
+    if rec.get("applyEnd"):
+        return
+    ref = rec.get("postedAt") or TODAY.isoformat()
+    text = body_text or rec.get("deadlineText") or ""
+    start, end, raw = parse_period_text(text, ref)
+    if not end and not start and rec.get("deadlineText"):
+        s2, e2, r2 = parse_period_text(rec["deadlineText"], ref)
+        start, end, raw = s2 or start, e2, r2 or raw
+    if raw:
+        rec["deadlineText"] = raw if len(raw) <= 80 else shorten(raw, 80)
+    if not end:
+        end = title_deadline(rec.get("title") or "", ref)
+        if end and not raw:
+            tm = re.search(r"[\(\[]?\s*[~∼]?\s*\d{1,2}\s*[.\-/]+\s*\d{1,2}.{0,16}?(?:까지|마감)",
+                           rec.get("title") or "")
+            if tm:
+                rec["deadlineText"] = tm.group(0).strip("()[] ")
+    if not end:
+        return
+    if rec.get("postedAt") and end < (date.fromisoformat(rec["postedAt"]) - timedelta(days=400)).isoformat():
+        return    # 등록일보다 1년 이상 앞선 날짜는 오탐으로 본다
+    rec["applyEnd"] = end
+    if start and not rec.get("applyStart"):
+        rec["applyStart"] = start
 
 
 # ----------------------------------------------------------------------------
@@ -758,12 +899,12 @@ def kmtca_detail(board: str, item: Dict[str, Any]) -> Dict[str, Any]:
     body_text = re.sub(r"\s+", " ", body_text).strip()
     item["bodyText"] = body_text if len(body_text) > 40 else ""
 
-    # 첨부 문서에서 본문 확보 (PDF > HWPX)
+    # 첨부 문서에서 본문 확보 (PDF > HWPX) — 표·공고문인 PDF/HWPX 를 앞에 둔다
     attach_text = ""
-    for a in attaches[:3]:
+    readable = [a for a in attaches if a["name"].lower().endswith((".pdf", ".hwpx"))]
+    readable.sort(key=lambda a: 0 if a["name"].lower().endswith(".pdf") else 1)
+    for a in readable[:3]:
         low = a["name"].lower()
-        if not (low.endswith(".pdf") or low.endswith(".hwpx")):
-            continue
         data = http_get(a["url"], cache_key="kmtca_file_" + re.sub(r"\D", "", a["url"]),
                         ext=os.path.splitext(low)[1].lstrip("."), binary=True)
         if data:
@@ -819,11 +960,8 @@ def collect_kmtca(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]
                 "prerequisiteText": fields.get("eligibility") or "",
                 "prerequisiteEdu": bool(fields.get("prerequisiteEdu")),
             }
-            # 마감일: 본문/첨부에서 날짜 찾기
-            if not rec["applyEnd"] and text_all:
-                d = re.search(r"(?:마감|접수|모집|공모)[^\n]{0,30}?(20\d{2}[.\-/년]\s*\d{1,2}[.\-/월]\s*\d{1,2})", text_all)
-                if d:
-                    rec["applyEnd"] = smart_date(d.group(1))
+            # 마감일: 본문/첨부 → 제목(~11.3 마감) 순으로 보강
+            resolve_deadline(rec, text_all)
 
             classify(rec)
             exists = {n["id"] for n in notices}
@@ -904,10 +1042,13 @@ def collect_kstartup(notices: List[Dict[str, Any]], educations: List[Dict[str, A
             d = http_get(rec["url"], cache_key=f"ks_{pid}")
             if d:
                 rec.update(parse_kstartup_detail(d))
+                if rec.get("periodRaw") and not rec.get("deadlineText"):
+                    rec["deadlineText"] = rec["periodRaw"]
             time.sleep(0.25)
             if logs % 40 == 0:
                 log(f"      … K-Startup 상세 {logs}건")
 
+        resolve_deadline(rec, "")
         classify(rec)
         if re.search(r"(교육|양성|아카데미|연수)", rec["title"]) and "교육" in rec["title"]:
             educations.append({
@@ -1161,6 +1302,7 @@ def collect_sbiz24(notices: List[Dict[str, Any]], educations: List[Dict[str, Any
                     "name": af.get("fileNm") or af.get("orgnlFileNm") or "",
                     "url": af.get("fileUrl") or "",
                 })
+        resolve_deadline(rec, body_text)
         classify(rec)
         notices.append(rec)
         n_added += 1
@@ -1308,6 +1450,7 @@ def collect_bizinfo(notices: List[Dict[str, Any]], educations: List[Dict[str, An
             "prerequisiteText": det.get("allText", "")[:4000],
             "prerequisiteEdu": bool(det.get("prerequisiteEdu")),
         }
+        resolve_deadline(rec, "")
         classify(rec)
         notices.append(rec)
         n += 1
@@ -1365,7 +1508,7 @@ def parse_bizinfo_detail(html_text: str, key: str) -> Dict[str, Any]:
         if not (low.endswith((".hwpx", ".pdf"))):
             continue
         ext = "hwpx" if low.endswith(".hwpx") else "pdf"
-        data = http_get(a["url"], cache_key=f"bizfile_{key}_{abs(hash(a['name'])) % 10**8}",
+        data = http_get(a["url"], cache_key=f"bizfile_{key}_{_stable_key(a['name'])}",
                         ext=ext, binary=True, timeout=25)
         if data:
             t = text_from_attachment(a["name"], data)
@@ -1461,6 +1604,7 @@ def add_notice(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]],
     if not body_text:
         rec["detailNote"] = rec.get("detailNote") or "목록 정보만 수집 · 본문은 원문 확인"
 
+    resolve_deadline(rec, body_text)
     classify(rec)
     if any(n["id"] == rec["id"] for n in notices):
         return False
@@ -1473,7 +1617,7 @@ def add_notice(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]],
 
 def _new_rec(source: str, label: str, board: str, org: str, title: str, url: str, **kw) -> Dict[str, Any]:
     rec: Dict[str, Any] = {
-        "id": kw.pop("rid", f"{source}:{abs(hash(url)) % 10**10}"),
+        "id": kw.pop("rid", f"{source}:{_stable_key(url)}"),
         "source": source, "sourceLabel": label, "board": board, "org": org,
         "title": title, "url": url,
         "postedAt": kw.pop("posted", None), "applyStart": kw.pop("start", None),
@@ -1514,7 +1658,14 @@ def collect_nipa(notices, educations, fast: bool, pages: int = 3, detail_limit: 
                 per = re.search(r"신청기간\s*:\s*([^<]+)", row)
                 bcos = [b.strip() for b in re.findall(r'<span class="bco">\s*([^<]*?)\s*</span>', row)]
                 posted = next((smart_date(b) for b in bcos if smart_date(b)), None)
+                if not posted:
+                    # 입찰공고 목록은 마지막 칸에 작성일만 있다
+                    dm = re.search(r'<td class="">\s*(20\d{2}-\d{2}-\d{2})\s*</td>', row)
+                    posted = smart_date(dm.group(1)) if dm else None
                 writer = next((b for b in bcos if b and not smart_date(b)), "")
+                if not writer:
+                    wm = re.search(r'<td class="">\s*([가-힣]{2,5})\s*</td>', row)
+                    writer = wm.group(1) if wm else ""
                 start = end = None
                 if per:
                     ds = re.findall(r"20\d{2}-\d{2}-\d{2}", per.group(1))
@@ -1533,7 +1684,15 @@ def collect_nipa(notices, educations, fast: bool, pages: int = 3, detail_limit: 
             if it["nid"] in targets and not over_budget():
                 d = http_get("https://www.nipa.kr" + it["href"], cache_key=f"nipa_view_{it['nid']}")
                 if d:
-                    body = region_text(d, ['id="BSNS_ANNC_CONT', '<td colspan="5">'],
+                    pm = re.search(r"신청기간\s*:\s*(20\d{2}-\d{2}-\d{2}[^<]{0,40})", d)
+                    if pm:
+                        ds = re.findall(r"20\d{2}-\d{2}-\d{2}", pm.group(1))
+                        if ds:
+                            it["start"] = ds[0]
+                            if len(ds) > 1:
+                                it["end"] = ds[-1]
+                    body = region_text(d, ['class="tc bg_lightgray">내용</td>',
+                                          'id="BSNS_ANNC_CONT', '<td colspan="5">'],
                                        ["<tr>", "<!-- 댓글", "satisfaction"])
                     atts = [{"name": strip_tags(nm).strip(),
                              "url": urljoin("https://www.nipa.kr", html.unescape(u))}
@@ -1711,7 +1870,8 @@ def collect_kdata(notices, educations, fast: bool, pages: int = 2, detail_limit:
                 dm = re.search(r'<p class="date">\s*([\d\-\.]+)\s*</p>', chunk)
                 if not tm:
                     continue
-                items.append({"tid": tid, "title": strip_tags(tm.group(1)),
+                kd_title = re.sub(r"^\s*제목\s*[:：]?\s*", "", strip_tags(tm.group(1))).strip()
+                items.append({"tid": tid, "title": kd_title,
                               "posted": smart_date(dm.group(1)) if dm else None})
                 found += 1
             if found < 8:
@@ -1803,7 +1963,7 @@ def collect_tipa(notices, educations, fast: bool, pages: int = 2, detail_limit: 
                         pdfs.sort(key=lambda a: 0 if re.search(r"공고서", a["name"]) else 1)
                         if pdfs:
                             deadline_text, end = tipa_pdf_deadline(
-                                pdfs[0]["url"], f"{it['tid']}_{abs(hash(pdfs[0]['name'])) % 10**6}")
+                                pdfs[0]["url"], f"{it['tid']}_{_stable_key(pdfs[0]['name'])}")
                 time.sleep(0.25)
             rec = _new_rec("tipa", "TIPA", label, "중소기업기술정보진흥원", it["title"],
                            "https://www.tipa.or.kr" + it["href"], rid=f"tipa:{bd}:{it['tid']}",
@@ -2081,9 +2241,158 @@ def collect_innopolis(notices, educations, fast: bool, detail_limit: int = 12) -
 
 
 # ----------------------------------------------------------------------------
+# 6) 서울경제진흥원(SBA, sba.seoul.kr)
+# ----------------------------------------------------------------------------
+# 2026-11-28 확인: 메인 누리집은 XpressEngine + ASP.NET(WebForms). 게시판 목록은
+#   · 사업신청(접수중/전체사업) : 서버 렌더 표(GridView) — 유형·사업명·접수일정
+#   · 공지사항 : POST /Pages/CustomerCenter/Notice.aspx/GetData_notice (JSON)
+#   · 상세 본문: POST /Pages/CustomerCenter/NoticeDetail.aspx/GetData_notice_detail
+# 로그인·JS 렌더 없이 requests 로 그대로 받아진다. 입찰공고 게시판은 2022년에 멈춘
+# 안내 페이지(계약정보시스템·나라장터로 이전)라 수집원에서 제외했다.
+SBA_BASE = "https://www.sba.seoul.kr"
+SBA_AJAX_HEADERS = {
+    "User-Agent": UA,
+    "Content-Type": "application/json; charset=utf-8",
+    "X-Requested-With": "XMLHttpRequest",
+    "Accept": "application/json, text/javascript, */*; q=0.01",
+    "Origin": SBA_BASE,
+}
+
+
+def sba_post(path: str, params: Dict[str, Any], referer: str,
+             cache_key: str) -> Optional[Dict[str, Any]]:
+    p = cache_path(cache_key, "json")
+    if os.path.exists(p) and not REFRESH:
+        try:
+            return json.load(open(p, encoding="utf-8"))
+        except Exception:
+            pass
+    headers = dict(SBA_AJAX_HEADERS, Referer=referer)
+    try:
+        r = requests.post(SBA_BASE + path, headers=headers,
+                          data=json.dumps({"Params": params}, ensure_ascii=False).encode("utf-8"),
+                          timeout=30)
+        if r.status_code != 200:
+            log(f"    ! SBA {path} {r.status_code}")
+            return None
+        data = r.json()
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        return data
+    except Exception as e:
+        log(f"    ! SBA {path} 실패 {e}")
+        return None
+
+
+def _sba_posting_rows(html_text: str) -> List[Dict[str, Any]]:
+    """사업신청 표(GridView) 한 줄 → 유형·사업명·담당부서·전화·접수기간."""
+    rows: List[Dict[str, Any]] = []
+    for chunk in re.split(r'<tr class="grid_list tbody"', html_text)[1:]:
+        mid = re.search(r'mid=([0-9a-f\-]{36})', chunk)
+        if not mid:
+            continue
+        txt = re.sub(r"\s+", " ", strip_tags(chunk)).strip()
+        title_m = re.search(r"유형\s*:\s*\S+\s+(.*?)(?:\s*담당부서\s*:|$)", txt)
+        if not title_m or not title_m.group(1).strip():
+            continue
+        typ_m = re.search(r"유형\s*:\s*(\S+)", txt)
+        dept_m = re.search(r"담당부서\s*:\s*(\S+)", txt)
+        tel_m = re.search(r"전화번호\s*:\s*([\d\-]{7,})", txt)
+        per_m = re.search(r"(20\d{2}-\d{2}-\d{2})\s*~?\s*(20\d{2}-\d{2}-\d{2})", txt)
+        rows.append({
+            "mid": mid.group(1),
+            "title": html.unescape(title_m.group(1)).strip(),
+            "type": typ_m.group(1) if typ_m else "",
+            "dept": dept_m.group(1) if dept_m else "",
+            "tel": tel_m.group(1) if tel_m else "",
+            "start": per_m.group(1) if per_m else None,
+            "end": per_m.group(2) if per_m else None,
+        })
+    return rows
+
+
+def collect_sba(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]],
+                fast: bool, notice_pages: int = 3, detail_limit: int = 16) -> int:
+    log("  · 서울경제진흥원(SBA) 사업신청·공지 …")
+    added = 0
+
+    # --- 1) 사업신청: 접수중 + 전체사업 최근분 (표에 접수기간이 있음)
+    seen_mid: Dict[str, Dict[str, Any]] = {}
+    for path, key in (("/Pages/BusinessApply/OngoingList.aspx", "sba_ongoing"),
+                      ("/Pages/BusinessApply/Posting.aspx", "sba_posting")):
+        h = http_get(SBA_BASE + path, cache_key=key)
+        if not h:
+            continue
+        for row in _sba_posting_rows(h):
+            prev = seen_mid.get(row["mid"])
+            if prev is None or (not prev.get("end") and row.get("end")):
+                seen_mid[row["mid"]] = row
+        time.sleep(0.25)
+    log(f"      사업신청 {len(seen_mid)}건")
+
+    for row in seen_mid.values():
+        rec = _new_rec(
+            "sba", "SBA", "사업신청", "서울경제진흥원" + (f" {row['dept']}" if row["dept"] else ""),
+            row["title"],
+            f"{SBA_BASE}/Pages/BusinessApply/PostingDetail.aspx?p=1&mid={row['mid']}",
+            rid=f"sba:posting:{row['mid']}", start=row["start"], end=row["end"],
+            category=row["type"], contact=" ".join(x for x in [row["dept"], row["tel"]] if x),
+            detailNote="SBA 사업신청 목록 정보 · 사업내용·자격요건은 원문 확인",
+        )
+        resolve_deadline(rec, "")
+        if add_notice(notices, educations, rec, ""):
+            added += 1
+
+    # --- 2) 공지사항: 목록(JSON) + 본문(JSON) 에서 접수기간 파싱
+    ref_list = SBA_BASE + "/Pages/CustomerCenter/Notice.aspx"
+    items: List[Dict[str, Any]] = []
+    for pg in range(1, (1 if fast else notice_pages) + 1):
+        data = sba_post("/Pages/CustomerCenter/Notice.aspx/GetData_notice",
+                        {"search_option": "", "search_text": "", "P_PAGE_NUM": str(pg)},
+                        ref_list, cache_key=f"sba_notice_list_{pg}")
+        if not data:
+            continue
+        lst = (data.get("d") or {}).get("list") or []
+        if not lst:
+            break
+        for it in lst:
+            items.append({
+                "bid": it.get("new_boardid"),
+                "title": strip_tags(html.unescape(it.get("title") or "")).strip(),
+                "posted": smart_date(it.get("write_date")),
+                "url": SBA_BASE + (it.get("page_url") or ""),
+            })
+        time.sleep(0.3)
+    log(f"      공지사항 {len(items)}건")
+
+    targets = {it["bid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+    ref_detail = SBA_BASE + "/Pages/CustomerCenter/NoticeDetail.aspx"
+    for it in items:
+        body, atts = "", []
+        if it["bid"] in targets and not over_budget():
+            d = sba_post("/Pages/CustomerCenter/NoticeDetail.aspx/GetData_notice_detail",
+                         {"id": it["bid"], "search_option": "", "search_text": ""},
+                         ref_detail, cache_key=f"sba_notice_view_{it['bid']}")
+            lst = ((d or {}).get("d") or {}).get("list") or []
+            if lst:
+                row = lst[0]
+                if row.get("title"):
+                    it["title"] = strip_tags(html.unescape(row["title"])).strip()
+                it["posted"] = smart_date(row.get("write_date")) or it["posted"]
+                body = strip_tags(row.get("content") or "")
+            time.sleep(0.25)
+        rec = _new_rec("sba", "SBA", "공지사항", "서울경제진흥원", it["title"], it["url"],
+                       rid=f"sba:notice:{it['bid']}", posted=it["posted"], attachments=atts)
+        if add_notice(notices, educations, rec, body):
+            added += 1
+    return added
+
+
+# ----------------------------------------------------------------------------
 # 마무리: D-day, 정렬, 통계, 출력
 # ----------------------------------------------------------------------------
 STALE_CUTOFF = "2026-07-01"          # 2026년 상반기 이전 공고
+OLD_CUTOFF = "2026-01-01"            # 2025년 이전(2024·2025년) 이미 끝난 공고는 출력에서 제외
 ONGOING_RE = re.compile(r"(상시|수시|연중|예산\s*소진|예산소진|차수별|선착순|모집\s*완료)")
 
 
@@ -2132,9 +2441,9 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
         if n["closed"]:
             n["ddayLabel"] = "마감"
         elif d is None:
-            n["ddayLabel"] = "상시" if not n.get("deadlineText") else shorten(n["deadlineText"], 12)
-        elif d < 0:
-            n["ddayLabel"] = "마감"
+            ongoing = bool(ONGOING_RE.search(n.get("deadlineText") or "")) or \
+                bool(ONGOING_RE.search(n.get("title") or ""))
+            n["ddayLabel"] = "상시" if ongoing else "날짜미상"
         elif d == 0:
             n["ddayLabel"] = "D-DAY"
         else:
@@ -2150,6 +2459,60 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
             "documents": bool(n.get("documents")),
             "deadline": bool(n.get("applyEnd") or n.get("deadlineText")),
         }
+
+    # 이미 끝난 2024~2025년(그 이전) 공고는 '마감 포함'을 켜도 섞이지 않게 제거
+    def _old_ref(x: Dict[str, Any]) -> str:
+        return str(x.get("applyEnd") or x.get("postedAt") or "")
+
+    before = len(notices)
+
+    def _is_old_closed(x: Dict[str, Any]) -> bool:
+        if not x.get("closed"):
+            return False
+        ref = _old_ref(x)
+        if ref:
+            return ref < OLD_CUTOFF
+        # 날짜가 아예 없고 제목이 '2025년 …' 처럼 지난 연도 사업인 경우도 제외
+        tm = re.match(r"\s*[\[（(]?\s*(20\d{2})", str(x.get("title") or ""))
+        return bool(tm and tm.group(1) < OLD_CUTOFF[:4])
+
+    notices = [x for x in notices if not _is_old_closed(x)]
+    dropped_old = before - len(notices)
+    log(f"  · 2025년 이전 마감 공고 {dropped_old}건 제외")
+
+    # 모집·공고가 아닌 운영 안내(점검·사칭 주의·개최 안내·협약 등)는 마감일을 알 수
+    # 없는 채로 '상시·날짜미상'만 채우므로 빼고, 건수는 로그에 남긴다.
+    NOT_NOTICE_RE = re.compile(
+        r"(점검(\s*(안내|사전))|사칭|시스템\s*작업|서비스\s*(중단|일시)|업무협약|\bMoU\b|"
+        r"개최\s*안내|개최안내|보도자료|등산대회|골프대회|공개검증|신년사|송년)|"
+        r"(창립\s*\d+\s*주년)")
+
+    before2 = len(notices)
+    notices = [x for x in notices
+               if not ((not x.get("closed")) and not x.get("applyEnd")
+                       and NOT_NOTICE_RE.search(str(x.get("title") or "")))]
+    log(f"  · 모집·공고가 아닌 운영·행사 안내 {before2 - len(notices)}건 제외")
+
+    # 같은 출처에 같은 제목으로 두 번 올라온 건(사업신청 표 + 공지사항 등)은
+    # 마감일·본문이 있는 쪽 하나만 남긴다.
+    def _norm_title(t: str) -> str:
+        return re.sub(r"[\s\[\]\(\)（）「」'\"·,.:\-~]", "", t or "")
+
+    best: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    def _score(y: Dict[str, Any]) -> Tuple[int, int]:
+        return (1 if y.get("applyEnd") else 0, 1 if y.get("hasDetail") else 0)
+    for x in notices:
+        k = (str(x.get("source")), _norm_title(x.get("title")))
+        prev = best.get(k)
+        if prev is None or _score(x) > _score(prev):
+            best[k] = x
+    if len(best) != len(notices):
+        log(f"  · 같은 출처 중복 공고 {len(notices) - len(best)}건 정리")
+    notices = list(best.values())
+
+    # 목록 정렬에서 마감일이 확인된(applyEnd 있는) 공고를 앞세우기 위한 표시
+    for x in notices:
+        x["dated"] = bool(x.get("closed") or x.get("applyEnd"))
 
     # 정렬: 마감 임박 → 최신
     def sort_key(n: Dict[str, Any]):
@@ -2169,7 +2532,13 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
         "bySource": {},
         "ax": sum(1 for n in notices if n.get("axTags")),
         "d7": sum(1 for n in notices if n.get("dday") is not None and 0 <= n["dday"] <= 7),
+        "openDated": sum(1 for n in notices if not n.get("closed") and n.get("applyEnd")),
+        "undated": sum(1 for n in notices if not n.get("closed") and not n.get("applyEnd")),
         "expert": sum(1 for n in notices if NATURE_EXPERT in n.get("nature", [])),
+        "expertOpenDated": sum(1 for n in notices if NATURE_EXPERT in n.get("nature", [])
+                               and not n.get("closed") and n.get("applyEnd")),
+        "corpOpenDated": sum(1 for n in notices if NATURE_CORP in n.get("nature", [])
+                             and not n.get("closed") and n.get("applyEnd")),
         "expertSafe": sum(1 for n in notices if NATURE_EXPERT in n.get("nature", [])
                           and not n.get("employmentRisk")),
         "expertQualified": sum(1 for n in notices if n.get("expertQualified")),
@@ -2219,6 +2588,9 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
              "note": "사업공고(접수중·상시모집·기간 필드)"},
             {"name": "연구개발특구진흥재단(INNOPOLIS)", "url": "https://www.innopolis.or.kr/newBusiness?menuId=MENU01028",
              "note": "사업공고(진행중·마감·기간 필드, 수행기관 모집 포함)"},
+            {"name": "서울경제진흥원(SBA)", "url": "https://www.sba.seoul.kr/Pages/BusinessApply/OngoingList.aspx",
+             "note": "사업신청(접수중·전체사업 접수일정 표) + 공지사항 목록·본문 JSON API. "
+                     "입찰공고 게시판은 2022년 이후 운영 중단(계약정보시스템·나라장터로 이전)"},
         ],
         "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. "
                    "요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다.",
@@ -2275,6 +2647,7 @@ def main() -> None:
     ap.add_argument("--kmtca-pages", type=int, default=5, help="지도사회 게시판 최대 페이지")
     ap.add_argument("--sanha-pages", type=int, default=2, help="산하기관 게시판 페이지 수")
     ap.add_argument("--sanha-detail", type=int, default=14, help="산하기관 상세 수집 건수(기관당)")
+    ap.add_argument("--sba-detail", type=int, default=30, help="서울경제진흥원 공지 상세 수집 건수")
     ap.add_argument("--no-sanha", action="store_true", help="산하기관 수집 생략")
     args = ap.parse_args()
     REFRESH = args.refresh
@@ -2297,6 +2670,7 @@ def main() -> None:
             ("KODMA", lambda: collect_kodma(notices, educations, args.fast, args.sanha_detail)),
             ("협력재단", lambda: collect_winwin(notices, educations, args.fast, args.sanha_detail)),
             ("특구진흥재단", lambda: collect_innopolis(notices, educations, args.fast, args.sanha_detail)),
+            ("서울경제진흥원", lambda: collect_sba(notices, educations, args.fast, args.sanha_pages + 1, args.sba_detail)),
         ]
         for name, fn in sanha:
             if over_budget():
@@ -2337,8 +2711,9 @@ def main() -> None:
     s = data["meta"]["stats"]
     log("■ 수집 완료")
     log(f"   전체 {s['total']}건 | 출처별 {s['bySource']}")
-    log(f"   AX {s['ax']} · D-7 {s['d7']} · 전문가모집 {s['expert']}(재직자가능 {s['expertSafe']}) "
-        f"· 수행기관·법인 {s['corp']}(진행 {s['corpOpen']}) · 겸업리스크 {s['employmentRisk']} · 교육 {s['educations']}")
+    log(f"   진행(마감일 확인) {s['openDated']} · 상시·날짜미상 {s['undated']} · 마감 {s['closed']}")
+    log(f"   AX {s['ax']} · D-7 {s['d7']} · 전문가모집 {s['expert']}(진행·마감일확인 {s['expertOpenDated']}) "
+        f"· 수행기관·법인 {s['corp']}(진행·마감일확인 {s['corpOpenDated']}) · 겸업리스크 {s['employmentRisk']} · 교육 {s['educations']}")
     log(f"   4대정보: 자격요건 {s['withEligibility']}건 · 제출서류 {s['withDocuments']}건")
 
 

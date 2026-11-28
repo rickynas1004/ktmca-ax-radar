@@ -1,38 +1,43 @@
 {
-  "collectedAt": "2026-11-28T09:07:45+09:00",
+  "collectedAt": "2026-11-28T11:18:01+09:00",
   "today": "2026-11-28",
   "stats": {
-    "total": 2512,
+    "total": 2119,
     "bySource": {
-      "기업마당": 1317,
-      "K-Startup": 182,
+      "기업마당": 1311,
+      "SBA": 41,
+      "K-Startup": 181,
       "협력재단": 21,
-      "소상공인24": 530,
-      "NIPA": 94,
-      "한국경영기술지도사회": 120,
-      "KISA": 41,
-      "TIPA": 20,
-      "NIA": 40,
+      "소상공인24": 213,
+      "NIPA": 90,
+      "NIA": 35,
+      "한국경영기술지도사회": 45,
+      "KISA": 37,
+      "TIPA": 18,
       "특구진흥재단": 8,
-      "KDATA": 40,
-      "소상공인24(지자체)": 28,
-      "비즈니스지원단": 31,
+      "KDATA": 33,
+      "소상공인24(지자체)": 27,
+      "비즈니스지원단": 20,
       "KODMA": 20,
-      "KIBO": 20
+      "KIBO": 19
     },
-    "ax": 316,
-    "d7": 329,
-    "expert": 86,
-    "expertSafe": 86,
-    "expertQualified": 26,
-    "corp": 185,
+    "ax": 291,
+    "d7": 344,
+    "openDated": 1536,
+    "undated": 223,
+    "expert": 44,
+    "expertOpenDated": 3,
+    "corpOpenDated": 8,
+    "expertSafe": 44,
+    "expertQualified": 19,
+    "corp": 131,
     "corpOpen": 79,
-    "closed": 712,
-    "employmentRisk": 12,
-    "withEducation": 381,
-    "withEligibility": 461,
-    "withDocuments": 201,
-    "educations": 174
+    "closed": 360,
+    "employmentRisk": 9,
+    "withEducation": 309,
+    "withEligibility": 429,
+    "withDocuments": 200,
+    "educations": 196
   },
   "sources": [
     {
@@ -104,6 +109,11 @@
       "name": "연구개발특구진흥재단(INNOPOLIS)",
       "url": "https://www.innopolis.or.kr/newBusiness?menuId=MENU01028",
       "note": "사업공고(진행중·마감·기간 필드, 수행기관 모집 포함)"
+    },
+    {
+      "name": "서울경제진흥원(SBA)",
+      "url": "https://www.sba.seoul.kr/Pages/BusinessApply/OngoingList.aspx",
+      "note": "사업신청(접수중·전체사업 접수일정 표) + 공지사항 목록·본문 JSON API. 입찰공고 게시판은 2022년 이후 운영 중단(계약정보시스템·나라장터로 이전)"
     }
   ],
   "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. 요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다."

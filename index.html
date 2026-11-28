@@ -70,7 +70,7 @@
   .stat[data-tone="green"] .v{color:var(--green)} .stat[data-tone="red"] .v{color:var(--red)}
   .stat[data-tone="indigo"] .v{color:#4338ca}
   @media(min-width:760px){.dash{grid-template-columns:repeat(4,1fr);gap:12px}}
-  @media(min-width:1100px){.dash{grid-template-columns:repeat(8,1fr);gap:10px}}
+  @media(min-width:1100px){.dash{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:9px}}
 
   /* ---------- tabs ---------- */
   .tabs{display:flex;gap:4px;background:#e9eef6;border-radius:12px;padding:4px;margin:6px 0 14px;position:sticky;top:0;z-index:20}
@@ -270,6 +270,7 @@
       <button class="chip" data-filter="ax">AX·DX</button>
       <button class="chip" data-filter="support">기업지원</button>
       <button class="chip" data-filter="edu">교육</button>
+      <button class="chip" data-filter="nodate" title="마감일이 본문·표에서 확인되지 않은 상시·날짜미상 공고만 모아 봅니다">상시·날짜미상 <span class="count" id="nodateCount"></span></button>
       <div class="spacer"></div>
       <label class="switch"><input type="checkbox" id="noRisk" /> 겸업주의 제외</label>
       <label class="switch"><input type="checkbox" id="showClosed" /> 마감 포함</label>
@@ -390,7 +391,6 @@ function boot(data){
   renderEdu();
   renderSubtitle();
   renderInfo();
-  $('#tabCount').textContent = state.notices.length;
   $('#docCount').textContent = totalChecked();
   $('#eduCount').textContent = state.educations.filter(e=>e.isCourse).length;
 }
@@ -405,17 +405,21 @@ function renderSubtitle(){
 /* ================= 대시보드 ================= */
 function renderDash(){
   const s = state.meta.stats || {};
-  const open = state.notices.filter(n => !n.closed);
+  // 기본 목록과 같은 기준: 마감일이 오늘 이후로 확인된 진행 공고 / 상시·날짜미상은 별도
+  const dated = state.notices.filter(n => !n.closed && n.applyEnd);
+  const undated = state.notices.filter(n => !n.closed && !n.applyEnd);
   const cnt = {
-    all: open.length,
-    d7: open.filter(n => n.dday != null && n.dday >= 0 && n.dday <= 7).length,
-    expert: open.filter(n => (n.nature||[]).includes('전문가모집')).length,
-    corp: open.filter(n => (n.nature||[]).includes('수행기관·법인참여')).length,
-    expertSafe: open.filter(n => (n.nature||[]).includes('전문가모집') && !n.employmentRisk).length,
-    ax: open.filter(n => (n.axTags||[]).length).length,
-    eduMatch: open.filter(n => (n.educationIds||[]).length).length,
-    risk: open.filter(n => n.employmentRisk).length
+    all: dated.length,
+    nodate: undated.length,
+    d7: dated.filter(n => n.dday != null && n.dday >= 0 && n.dday <= 7).length,
+    expert: dated.filter(n => (n.nature||[]).includes('전문가모집')).length,
+    corp: dated.filter(n => (n.nature||[]).includes('수행기관·법인참여')).length,
+    expertSafe: dated.filter(n => (n.nature||[]).includes('전문가모집') && !n.employmentRisk).length,
+    ax: dated.filter(n => (n.axTags||[]).length).length,
+    eduMatch: dated.filter(n => (n.educationIds||[]).length).length,
+    risk: dated.filter(n => n.employmentRisk).length
   };
+  state._cnt = cnt;
   const items = [
     {k:'진행 공고', v:cnt.all, tone:'', act:'all'},
     {k:'D-7 마감', v:cnt.d7, tone:'amber', act:'d7'},
@@ -424,7 +428,8 @@ function renderDash(){
     {k:'AX·DX', v:cnt.ax, tone:'violet', act:'ax'},
     {k:'재직자 가능', v:cnt.expertSafe, tone:'green', act:'expertSafe'},
     {k:'교육 매칭', v:cnt.eduMatch, tone:'blue', act:'eduMatch'},
-    {k:'겸업 리스크', v:cnt.risk, tone:'red', act:'risk'}
+    {k:'겸업 리스크', v:cnt.risk, tone:'red', act:'risk'},
+    {k:'상시·날짜미상', v:cnt.nodate, tone:'muted', act:'nodate'}
   ];
   $('#dash').innerHTML = items.map(i => `
     <button class="stat ${state.dashAct===i.act?'on':''}" data-tone="${i.tone}" data-act="${i.act}">
@@ -432,12 +437,14 @@ function renderDash(){
       <div class="v">${Number(i.v).toLocaleString()}<small>건</small></div>
     </button>`).join('');
   $$('#dash .stat').forEach(b => b.onclick = () => applyStat(b.dataset.act));
+  const nc = $('#nodateCount'); if(nc) nc.textContent = cnt.nodate.toLocaleString();
   $('#dashNote') && ($('#dashNote').textContent = `전체 수집 ${(s.total||state.notices.length).toLocaleString()}건 중 마감 제외`);
 }
 
 function applyStat(act){
   state.dashAct = act;
   state.page = 1;
+  state.dashFilter = null;
   if(act === 'all'){ state.filter='all'; state.q=''; state.noRisk=false; $('#q').value=''; $('#noRisk').checked=false; }
   if(act === 'd7'){ state.filter='all'; state.sort='deadline'; $('#sort').value='deadline'; state.dashFilter='d7'; }
   else { state.dashFilter = act === 'risk' ? 'risk' : null; }
@@ -447,6 +454,7 @@ function applyStat(act){
   if(act === 'ax'){ state.filter='ax'; }
   if(act === 'eduMatch'){ state.filter='all'; state.dashFilter='eduMatch'; }
   if(act === 'risk'){ state.filter='all'; state.noRisk = false; $('#noRisk').checked = false; }
+  if(act === 'nodate'){ state.filter='nodate'; state.noRisk = false; $('#noRisk').checked = false; }
   syncFilterUI();
   renderDash();
   renderNotices();
@@ -464,8 +472,15 @@ function syncFilterUI(){
 /* ================= 목록 ================= */
 function filtered(){
   const q = state.q.trim().toLowerCase();
+  // 기본 목록은 '마감일이 오늘 이후로 확인된' 공고만. 상시·날짜미상(!applyEnd)은 별도 칩에서만.
+  const undatedOnly = state.filter === 'nodate';
   let list = state.notices.filter(n => {
-    if(!state.showClosed && n.closed) return false;
+    if(undatedOnly){
+      if(n.closed || n.applyEnd) return false;
+    } else {
+      if(!state.showClosed && n.closed) return false;
+      if(!n.closed && !n.applyEnd) return false;
+    }
     if(state.noRisk && n.employmentRisk) return false;
     if(state.filter === 'expert' && !(n.nature||[]).includes('전문가모집')) return false;
     if(state.filter === 'corp' && !(n.nature||[]).includes('수행기관·법인참여')) return false;
@@ -479,8 +494,9 @@ function filtered(){
     return true;
   });
   list.sort((a,b) => {
-    if(state.sort === 'latest') return String(b.postedAt||'').localeCompare(String(a.postedAt||''));
-    if(state.sort === 'relevance'){
+    const mode = (state.filter === 'nodate' && state.sort === 'deadline') ? 'latest' : state.sort;
+    if(mode === 'latest') return String(b.postedAt||'').localeCompare(String(a.postedAt||''));
+    if(mode === 'relevance'){
       const sc = n => (n.nature||[]).includes('전문가모집')?3:0 + ((n.educationIds||[]).length?1:0) + ((n.axTags||[]).length?1:0);
       const d = sc(b)-sc(a); if(d) return d;
     }
@@ -533,8 +549,12 @@ function renderNotices(){
   const shown = list.slice(0, state.page * PAGE);
   const el = $('#list');
   el.innerHTML = shown.length ? shown.map(cardHTML).join('') :
-    `<div class="empty" style="grid-column:1/-1"><strong>조건에 맞는 공고가 없습니다</strong>검색어나 필터를 바꿔 보세요. 겸업주의 제외·마감 포함 토글도 확인해 주세요.</div>`;
-  $('#resultMeta').innerHTML = `<b>${list.length.toLocaleString()}</b>건 중 ${shown.length.toLocaleString()}건 표시`;
+    (state.filter === 'nodate'
+      ? `<div class="empty" style="grid-column:1/-1"><strong>상시·날짜미상 공고가 없습니다</strong>모든 진행 공고의 마감일이 확인되었습니다.</div>`
+      : `<div class="empty" style="grid-column:1/-1"><strong>조건에 맞는 공고가 없습니다</strong>검색어나 필터를 바꿔 보세요. 마감일이 확인된 공고만 기본 목록에 나오므로, 마감일 미확인 공고는 ‘상시·날짜미상’ 칩에서 볼 수 있습니다.</div>`);
+  $('#resultMeta').innerHTML = state.filter === 'nodate'
+    ? `<b>${list.length.toLocaleString()}</b>건 중 ${shown.length.toLocaleString()}건 표시 · 마감일 미확인(상시·날짜미상)`
+    : `<b>${list.length.toLocaleString()}</b>건 중 ${shown.length.toLocaleString()}건 표시`;
   $('#more').hidden = shown.length >= list.length;
   $('#more').textContent = `더 보기 (${(list.length-shown.length).toLocaleString()}건 남음)`;
   $$('#list .card').forEach(c => {

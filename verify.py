@@ -77,6 +77,27 @@ async def main():
                        f" · 저작권보호원 수행기관 {'확인' if has_copyright else '없음'}")
         await page.screenshot(path=os.path.join(BASE, "preview-corp.png"))
 
+        # 필터: 상시·날짜미상 (마감일 미확인 공고 분리 확인)
+        expect_all = await page.evaluate("""() => {
+          const d = window.RADAR_DATA; const t = d.meta.today;
+          const ns = d.notices.filter(n => !n.closed && n.applyEnd && n.applyEnd >= t);
+          const u  = d.notices.filter(n => !n.closed && !n.applyEnd);
+          const old = d.notices.filter(n => n.closed && (n.applyEnd || n.postedAt || '') < '2026-01-01');
+          const expertNoDate = ns.filter(n => (n.nature||[]).includes('전문가모집')).length;
+          return {dated: ns.length, undated: u.length, oldClosed: old.length, expertDated: expertNoDate};
+        }""")
+        await page.click('.chip[data-filter="all"]')
+        await page.wait_for_timeout(300)
+        all_meta = await page.inner_text("#resultMeta")
+        await page.click('.chip[data-filter="nodate"]')
+        await page.wait_for_timeout(400)
+        nodate_meta = await page.inner_text("#resultMeta")
+        n_nodate = await page.eval_on_selector_all(".card", "els => els.length")
+        results.append(f"기본 목록 {all_meta.split('건')[0].strip()} / 데이터 기대 {expect_all['dated']}건")
+        results.append(f"상시·날짜미상 {nodate_meta.split('건')[0].strip()} (카드 {n_nodate}개) / 기대 {expect_all['undated']}건")
+        results.append(f"2024~2025년 마감 공고 잔존 {expect_all['oldClosed']}건 (0이어야 정상)")
+        await page.screenshot(path=os.path.join(BASE, "preview-nodate.png"))
+
         # 상세 열기 + 체크리스트 (제출서류가 추출된 공고 — 창진원 예비위원단)
         await page.click('.chip[data-filter="all"]')
         await page.fill("#q", "예비위원단")

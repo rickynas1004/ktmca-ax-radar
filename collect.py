@@ -71,6 +71,7 @@ SESSION.headers.update(HEADERS)
 
 REFRESH = False
 VERBOSE = True
+WRITE_DATA_JS = True   # --no-data-js 로 끄면 data.js 를 만들지 않는다(인증 모드 전환 후 공개 사본 차단)
 START_TS = time.time()
 TIME_BUDGET = int(os.environ.get("RADAR_BUDGET", "260"))   # 초. 남은 시간이 없으면 새 상세 수집을 멈추고 지금까지 모은 것으로 저장한다.
 
@@ -2627,17 +2628,51 @@ def write_outputs(data: Dict[str, Any]) -> None:
         json.dump(data["educations"], f, ensure_ascii=False, indent=1)
     with open(os.path.join(DATA_DIR, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(data["meta"], f, ensure_ascii=False, indent=2)
-    # 파일:// 로 열어도 동작하도록 data.js 내장
-    payload = json.dumps({"meta": data["meta"], "notices": data["notices"],
-                          "educations": data["educations"]}, ensure_ascii=False)
-    with open(os.path.join(BASE_DIR, "data.js"), "w", encoding="utf-8") as f:
-        f.write("window.RADAR_DATA=" + payload + ";")
-    size = os.path.getsize(os.path.join(BASE_DIR, "data.js"))
-    log(f"  · data.js {size/1024/1024:.2f} MB")
+    # 파일:// 로 열어도 동작하도록 data.js 내장 (인증 모드에서는 --no-data-js 로 끌 수 있다)
+    if WRITE_DATA_JS:
+        payload = json.dumps({"meta": data["meta"], "notices": data["notices"],
+                              "educations": data["educations"]}, ensure_ascii=False)
+        with open(os.path.join(BASE_DIR, "data.js"), "w", encoding="utf-8") as f:
+            f.write("window.RADAR_DATA=" + payload + ";")
+        size = os.path.getsize(os.path.join(BASE_DIR, "data.js"))
+        log(f"  · data.js {size/1024/1024:.2f} MB")
+
+
+def upload_payload(data: Dict[str, Any], url: str, secret: str) -> bool:
+    """수집 결과를 Cloudflare Worker(KV)로 업로드한다.  POST /api/admin/notices
+
+    Worker 가 X-Upload-Secret 헤더를 확인하고 KV의 radar_payload 를 갱신한다.
+    """
+    body = {
+        "meta": data["meta"],
+        "notices": data["notices"],
+        "courses": data["educations"],
+    }
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    log(f"  · 업로드 {url} ({len(payload) / 1024 / 1024:.2f} MB)")
+    try:
+        res = requests.post(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json", "X-Upload-Secret": secret},
+            timeout=300,
+        )
+    except Exception as e:  # 네트워크 오류는 수집 결과를 망치지 않는다
+        log(f"! 업로드 실패: {e}")
+        return False
+    if res.status_code >= 300:
+        log(f"! 업로드 실패: HTTP {res.status_code} {res.text[:300]}")
+        return False
+    try:
+        info = res.json()
+    except Exception:
+        info = {}
+    log(f"  ✓ 업로드 완료: 공고 {info.get('notices', '?')}건 · 교육 {info.get('courses', '?')}건")
+    return True
 
 
 def main() -> None:
-    global REFRESH, VERBOSE
+    global REFRESH, VERBOSE, WRITE_DATA_JS
     ap = argparse.ArgumentParser(description="경영지도사·AX 공고 레이더 수집기")
     ap.add_argument("--fast", action="store_true", help="목록만 수집 (상세·첨부 생략)")
     ap.add_argument("--refresh", action="store_true", help="캐시 무시")
@@ -2650,9 +2685,16 @@ def main() -> None:
     ap.add_argument("--sanha-detail", type=int, default=14, help="산하기관 상세 수집 건수(기관당)")
     ap.add_argument("--sba-detail", type=int, default=30, help="서울경제진흥원 공지 상세 수집 건수")
     ap.add_argument("--no-sanha", action="store_true", help="산하기관 수집 생략")
+    ap.add_argument("--upload-url", default=os.environ.get("RADAR_UPLOAD_URL", ""),
+                    help="수집 후 업로드할 Worker 주소 (예: https://kmtca-radar-api.xxx.workers.dev/api/admin/notices)")
+    ap.add_argument("--upload-secret", default=os.environ.get("RADAR_UPLOAD_SECRET", ""),
+                    help="업로드 시크릿 (기본: 환경변수 RADAR_UPLOAD_SECRET)")
+    ap.add_argument("--no-data-js", action="store_true",
+                    help="data.js(공개 사본)를 만들지 않음 — 인증 모드로 전환한 뒤 GitHub Pages 공개 열람을 막을 때")
     args = ap.parse_args()
     REFRESH = args.refresh
     VERBOSE = not args.quiet
+    WRITE_DATA_JS = not args.no_data_js
 
     notices: List[Dict[str, Any]] = []
     educations: List[Dict[str, Any]] = []
@@ -2708,6 +2750,12 @@ def main() -> None:
 
     data = finalize(notices, educations)
     write_outputs(data)
+
+    if args.upload_url:
+        if not args.upload_secret:
+            log("! --upload-secret(또는 환경변수 RADAR_UPLOAD_SECRET)이 없어 업로드를 건너뜁니다.")
+        else:
+            upload_payload(data, args.upload_url, args.upload_secret)
 
     s = data["meta"]["stats"]
     log("■ 수집 완료")

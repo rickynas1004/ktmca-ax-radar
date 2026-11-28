@@ -12,12 +12,14 @@
 ```
 apps/kmtca-radar/
 ├ index.html          모바일 최적화 웹앱 (단독 실행 가능, PWA)
+├ config.js           실행 설정 (apiBase 비우면 공개 모드, 넣으면 로그인 모드)
 ├ data.js             data/*.json 을 window.RADAR_DATA 로 내장 (파일:// 로 열어도 CORS 없이 동작)
 ├ manifest.json       PWA 매니페스트
-├ sw.js               오프라인 캐시 (로컬 서버에서만 등록)
+├ sw.js               오프라인 캐시 (로컬 서버에서만 등록, /api/* 는 캐시 금지)
 ├ icon-192.png / icon-512.png
-├ collect.py          실데이터 수집·정제 파이프라인
+├ collect.py          실데이터 수집·정제 파이프라인 (+ Worker 업로드 옵션)
 ├ verify.py           Playwright 검증 + 미리보기 스크린샷
+├ worker/             Cloudflare Worker + KV 인증·관리 API (README 참고)
 ├ data/
 │  ├ notices.json     공고 2,119건 (정제 JSON)
 │  ├ educations.json  교육·양성과정 165건 (그중 실제 과정 51건)
@@ -46,6 +48,27 @@ python3 collect.py --ks-detail 200 --sbiz-detail 80 --biz-detail 60 --kmtca-page
 
 - **가장 간단:** `index.html` 을 더블클릭 (data.js 가 내장되어 파일로 열어도 동작)
 - **PWA 설치/오프라인:** 같은 폴더에서 `python3 -m http.server 8000` → 브라우저에서 `http://localhost:8000` 접속 → "홈 화면에 추가"
+
+### 3) 지인 공유용 로그인(선택) — Cloudflare Worker
+
+`config.js` 의 `apiBase` 가 비어 있으면 지금처럼 공개 모드로 동작합니다. Worker 를 배포하고 주소를 넣으면
+로그인·사용자 관리 모드로 바뀌며, 로그인 전에는 공고 데이터를 내려받지 않습니다.
+
+```js
+// config.js
+window.RADAR_CONFIG = { apiBase: "https://kmtca-radar-api.<계정>.workers.dev" };
+```
+
+- **현재 배포됨**: `https://kmtca-radar-api.rickynas7.workers.dev` (Cloudflare 계정 subdomain `rickynas7`, KV `RADAR_KV`)
+- 백엔드·배포 절차·API·보안 설계: [`worker/README.md`](worker/README.md)
+- 수집 후 바로 업로드: `python3 collect.py --upload-url <Worker 주소>/api/admin/notices` (+ `RADAR_UPLOAD_SECRET`)
+- 관리자 화면: 로그인 후 헤더의 **사용자 관리** — 사용자 추가/이름·권한 수정/사용 중지/비밀번호 재설정/삭제
+
+> ⚠ 로그인 게이트는 **화면**만 가린다. 저장소에 올린 `data.js`·`data/*.json`(전체 공고 사본)은 Pages 주소로 직접 열린다.
+> 2026-11-28 인증 모드로 배포하면서 `data.js`·`data/notices.json`·`data/educations.json`·`data/meta.json` 을 **저장소 추적에서 제외**했다
+> (`.gitignore` 에 추가, 로컬 파일은 유지). 그래서 공개 모드는 로컬에서만 동작하고, Pages 사이트는 로그인 없이는 공고를 볼 수 없다.
+> 이후 수집은 `python3 collect.py --no-data-js --upload-url https://kmtca-radar-api.rickynas7.workers.dev/api/admin/notices`
+> (시크릿은 환경변수 `RADAR_UPLOAD_SECRET`)로 돌린다.
 
 ## 수집원과 방식 (모두 비로그인 공개)
 

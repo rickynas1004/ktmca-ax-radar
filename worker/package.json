@@ -1,0 +1,17 @@
+{
+  "name": "kmtca-radar-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "경영지도사·AX 공고 레이더 인증/관리 API (Cloudflare Worker + KV)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/run.mjs",
+    "test:http": "node test/run-http.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}

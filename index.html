@@ -35,7 +35,7 @@
   /* ---------- header ---------- */
   .topbar{background:linear-gradient(135deg,#0b2545 0%,#13315c 55%,#0f4c5c 100%);color:#fff;
     padding:calc(14px + env(safe-area-inset-top)) 0 18px;position:relative;overflow:hidden}
-  .topbar::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;
+  .topbar::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;pointer-events:none;
     background:radial-gradient(circle,rgba(45,212,191,.28),transparent 65%)}
   .brand{display:flex;align-items:center;gap:12px}
   .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#2dd4bf,#0ea5e9);
@@ -208,6 +208,53 @@
   .modal ul{padding-left:18px;margin:6px 0}
   .modal .close{float:right}
 
+  /* ---------- 로그인 · 계정 ---------- */
+  [hidden]{display:none!important}
+  body.gated .topbar, body.gated main, body.gated .sheet, body.gated .scrim{display:none!important}
+  .gate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;overflow:auto;
+    background:radial-gradient(1100px 520px at 18% -10%,#13315c 0%,#0b2545 48%,#07182c 100%)}
+  .gate-card{width:100%;max-width:384px;background:#fff;border-radius:20px;padding:26px 22px 20px;
+    box-shadow:0 30px 60px -28px rgba(0,0,0,.65)}
+  .gate-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#2dd4bf,#0ea5e9);
+    display:grid;place-items:center;font-weight:800;font-size:18px;color:#04263b;letter-spacing:-1px}
+  .gate-card h2{margin:14px 0 5px;font-size:19px;letter-spacing:-.4px}
+  .gate-sub{margin:0 0 16px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .gate label{display:block;margin-bottom:11px;font-size:12px;font-weight:700;color:var(--ink-2)}
+  .gate input{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:15px}
+  .gate input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.15)}
+  .gate .btn{width:100%;margin-top:4px}
+  .gate .btn[disabled]{opacity:.65}
+  .gate-err{background:var(--red-soft);color:#b91c1c;border-radius:9px;padding:8px 10px;font-size:12px;margin-top:10px;line-height:1.5}
+  .gate-foot{margin:14px 0 0;font-size:11px;color:#94a3b8;text-align:center}
+  .accountbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:11px;font-size:12px;color:#c7d5e8}
+  .accountbar .who{display:inline-flex;align-items:center;gap:6px;margin-right:2px}
+  .accountbar .who b{color:#fff;font-weight:800}
+  .accountbar .who span{font-size:10.5px;font-weight:700;background:rgba(255,255,255,.15);border-radius:999px;padding:2px 7px}
+  .accountbar .ghost-btn{padding:5px 9px;font-size:11.5px;border-radius:8px}
+
+  /* ---------- 폼 · 사용자 표 ---------- */
+  .modal .inner.wide{max-width:740px}
+  .modal h4{margin:2px 0 12px;font-size:14px;color:var(--navy)}
+  .form label{display:block;margin-bottom:11px;font-size:12px;font-weight:700;color:var(--ink-2)}
+  .form input:not([type=checkbox]),.form select{width:100%;margin-top:5px;border:1px solid var(--line);
+    border-radius:10px;padding:9px 11px;font-size:14px;font-weight:500;background:#fff;font-family:inherit}
+  .form input:focus,.form select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.15)}
+  .form input[readonly]{background:#f8fafc;color:var(--muted)}
+  .form .actions{display:flex;gap:8px;margin-top:4px}
+  .form .actions .btn{flex:1}
+  .form input[type=checkbox]{width:auto;margin-left:8px;accent-color:var(--teal);vertical-align:-2px}
+  .form-err{background:var(--red-soft);color:#b91c1c;border-radius:9px;padding:8px 10px;font-size:12px;margin:2px 0 9px;line-height:1.5}
+  .modal .hint{font-size:11.5px;color:var(--muted);background:#f8fafc;border-radius:8px;padding:8px 10px;line-height:1.6}
+  .utable{width:100%;border-collapse:collapse;font-size:12.8px;margin:2px 0 12px}
+  .utable th{text-align:left;font-size:11px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line);padding:6px}
+  .utable td{border-bottom:1px dashed #eef2f7;padding:8px 6px;vertical-align:top}
+  .utable-sub{font-size:10.5px;color:#94a3b8;margin-top:2px;font-weight:500}
+  .utable-act{text-align:right;white-space:nowrap}
+  .mini{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;color:var(--ink-2)}
+  .mini:hover{background:#f8fafc}
+  .mini.danger{color:var(--red);border-color:#fecaca}
+  .mini + .mini{margin-left:4px}
+
   footer{padding:26px 0 34px;text-align:center;font-size:11px;color:#94a3b8;line-height:1.7}
 
   .toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
@@ -242,6 +289,12 @@
       <div class="top-actions">
         <button class="ghost-btn" id="btnInfo">데이터 정보</button>
       </div>
+    </div>
+    <div class="accountbar" id="accountbar" hidden>
+      <span class="who"><b id="whoName"></b><span id="whoRole"></span></span>
+      <button class="ghost-btn" id="btnChangePw" type="button">비밀번호 변경</button>
+      <button class="ghost-btn" id="btnAdminUsers" type="button" hidden>사용자 관리</button>
+      <button class="ghost-btn" id="btnLogout" type="button">로그아웃</button>
     </div>
     <div class="searchbar">
       <div class="box">
@@ -338,13 +391,80 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="data.js"></script>
+<!-- 로그인 게이트 (WORKER_API_BASE 가 설정된 경우에만 표시) -->
+<div class="gate" id="gate" hidden>
+  <div class="gate-card">
+    <div class="gate-logo">K·A</div>
+    <h2>경영지도사 · AX 공고 레이더</h2>
+    <p class="gate-sub">초대받은 사용자만 열람할 수 있습니다. 아이디와 비밀번호를 입력하세요.</p>
+    <form id="loginForm" autocomplete="on">
+      <label for="loginId">아이디<input id="loginId" name="username" autocapitalize="none" autocorrect="off" autocomplete="username" required /></label>
+      <label for="loginPw">비밀번호<input id="loginPw" name="password" type="password" autocomplete="current-password" required /></label>
+      <button class="btn primary" id="loginBtn" type="submit">로그인</button>
+      <div class="gate-err" id="loginErr" hidden></div>
+    </form>
+    <p class="gate-foot">계정이 없으면 관리자에게 요청하세요.</p>
+  </div>
+</div>
+
+<!-- 비밀번호 변경 -->
+<div class="modal" id="pwModal">
+  <div class="inner">
+    <button class="icon-btn close" id="pwClose" type="button">✕</button>
+    <h3>비밀번호 변경</h3>
+    <form class="form" id="pwForm">
+      <label>현재 비밀번호<input type="password" id="pwCurrent" autocomplete="current-password" required /></label>
+      <label>새 비밀번호 (8자 이상)<input type="password" id="pwNew" autocomplete="new-password" required minlength="8" /></label>
+      <label>새 비밀번호 확인<input type="password" id="pwNew2" autocomplete="new-password" required minlength="8" /></label>
+      <div class="form-err" id="pwErr" hidden></div>
+      <div class="actions"><button class="btn primary" id="pwSubmit" type="submit">변경</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- 사용자 관리 (관리자 전용) -->
+<div class="modal" id="usersModal">
+  <div class="inner wide">
+    <button class="icon-btn close" id="usersClose" type="button">✕</button>
+    <h3>사용자 관리</h3>
+    <div id="userListView">
+      <table class="utable">
+        <thead><tr><th>아이디</th><th>이름</th><th>권한</th><th>상태</th><th></th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+      <button class="btn secondary small" id="btnAddUser" type="button">+ 새 사용자 추가</button>
+      <div class="hint" style="margin-top:12px">비밀번호를 잊은 사용자는 <b>수정</b>에서 새 비밀번호를 넣어 주면 됩니다. 초기화된 사용자는 다음 로그인 때 변경 안내를 받습니다.</div>
+    </div>
+    <div id="userFormView" hidden>
+      <h4 id="userFormTitle">새 사용자 추가</h4>
+      <form class="form" id="userForm">
+        <label>아이디 (영문·숫자 3~32자)<input id="ufId" autocapitalize="none" autocorrect="off" required /></label>
+        <label>이름<input id="ufName" /></label>
+        <label><span id="ufPwText">초기 비밀번호 (8자 이상)</span><input id="ufPw" type="password" autocomplete="new-password" /></label>
+        <label>권한<select id="ufRole"><option value="user">일반 사용자</option><option value="admin">관리자</option></select></label>
+        <label id="ufActiveLabel">사용 상태<input type="checkbox" id="ufActive" checked /></label>
+        <div class="form-err" id="ufErr" hidden></div>
+        <div class="actions">
+          <button class="btn primary" id="ufSave" type="submit">저장</button>
+          <button class="btn secondary" id="ufCancel" type="button">취소</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
 <script>
 (function(){
 "use strict";
 
-/* ================= 데이터 로드 ================= */
-const DATA = (window.RADAR_DATA || null);
+/* ================= 설정 · 인증 ================= */
+const CONFIG = window.RADAR_CONFIG || {};
+const API_BASE = String(CONFIG.apiBase || '').replace(/\/+$/, '');
+const AUTH_MODE = !!API_BASE;          // 비어 있으면 기존(공개) 모드 — data.js 를 그대로 읽는다
+const TOKEN_KEY = 'radar:token';
+const USER_KEY = 'radar:user';
+let CURRENT_USER = null;
 const state = {
   notices: [], educations: [], meta: {},
   tab: 'notices',
@@ -370,6 +490,276 @@ function toast(msg){
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
   clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('on'), 1800);
 }
+
+/* ================= 인증 · API ================= */
+function getToken(){ try { return localStorage.getItem(TOKEN_KEY) || ''; } catch(e){ return ''; } }
+function saveSession(tok, user){
+  try { if(tok) localStorage.setItem(TOKEN_KEY, tok); } catch(e){}
+  if(user){
+    CURRENT_USER = user;
+    try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch(e){}
+  }
+}
+function clearSession(){
+  try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch(e){}
+  CURRENT_USER = null;
+}
+
+class ApiError extends Error {
+  constructor(status, code, message){
+    super(message || '요청을 처리하지 못했습니다.');
+    this.status = status; this.code = code;
+  }
+}
+
+async function apiRequest(path, opts){
+  const o = opts || {};
+  const headers = {};
+  if(o.body !== undefined) headers['Content-Type'] = 'application/json';
+  const tok = getToken();
+  if(tok && o.auth !== false) headers.Authorization = 'Bearer ' + tok;
+  let res;
+  try {
+    res = await fetch(API_BASE + path, {
+      method: o.method || 'GET',
+      headers,
+      body: o.body !== undefined ? JSON.stringify(o.body) : undefined
+    });
+  } catch(e){
+    throw new ApiError(0, 'network', '서버에 연결할 수 없습니다. 네트워크를 확인하세요.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch(e){ data = {}; }
+  if(!res.ok) throw new ApiError(res.status, data.error || 'error', data.message || ('요청 실패 (' + res.status + ')'));
+  return data;
+}
+
+function showGate(on){
+  const g = $('#gate');
+  document.body.classList.toggle('gated', !!on);
+  if(g) g.hidden = !on;
+}
+function setLoginError(msg){
+  const el = $('#loginErr'); if(!el) return;
+  el.textContent = msg || ''; el.hidden = !msg;
+}
+function setAccountUI(user){
+  CURRENT_USER = user || null;
+  const bar = $('#accountbar'); if(!bar) return;
+  if(!user){ bar.hidden = true; return; }
+  bar.hidden = false;
+  $('#whoName').textContent = user.displayName || user.username || '';
+  $('#whoRole').textContent = user.role === 'admin' ? '관리자' : '사용자';
+  $('#btnAdminUsers').hidden = user.role !== 'admin';
+}
+
+async function doLogin(ev){
+  if(ev) ev.preventDefault();
+  const username = $('#loginId').value.trim();
+  const password = $('#loginPw').value;
+  if(!username || !password){ setLoginError('아이디와 비밀번호를 입력하세요.'); return; }
+  setLoginError('');
+  const btn = $('#loginBtn');
+  btn.disabled = true; btn.textContent = '로그인 중…';
+  try {
+    const data = await apiRequest('/api/login', { method:'POST', auth:false, body:{ username, password } });
+    saveSession(data.token, data.user);
+    $('#loginPw').value = '';
+    await enterApp(data.user);
+  } catch(err){
+    setLoginError(err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '로그인';
+  }
+}
+
+async function enterApp(user){
+  if(user) saveSession(null, user);
+  setAccountUI(CURRENT_USER);
+  showGate(false);
+  $('#subtitle').textContent = '불러오는 중…';
+  let payload;
+  try {
+    payload = await apiRequest('/api/notices');
+  } catch(err){
+    if(err.status === 401 || err.status === 403){ sessionLost(err.message); return; }
+    $('#subtitle').textContent = '데이터 로드 실패';
+    $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1"><strong>공고를 불러오지 못했습니다</strong>${esc(err.message)}</div>`;
+    return;
+  }
+  boot({ meta: payload.meta || {}, notices: payload.notices || [], educations: payload.courses || payload.educations || [] });
+  if(payload.empty || !(payload.notices || []).length){
+    $('#subtitle').textContent = '공고 데이터 없음';
+    $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1"><strong>아직 등록된 공고가 없습니다</strong>수집기(collect.py)가 공고를 올리면 여기에 표시됩니다.</div>';
+  }
+  if(CURRENT_USER && CURRENT_USER.mustChangePassword){
+    toast('초기 비밀번호입니다. 비밀번호를 변경해 주세요.');
+    openPwModal();
+  }
+}
+
+function sessionLost(msg){
+  clearSession();
+  setAccountUI(null);
+  showGate(true);
+  setLoginError(msg || '로그인 정보가 만료되었습니다. 다시 로그인하세요.');
+}
+
+function doLogout(){
+  clearSession();
+  setAccountUI(null);
+  toast('로그아웃했습니다');
+  setTimeout(() => location.reload(), 150);
+}
+
+/* ---- 비밀번호 변경 ---- */
+function openPwModal(){
+  $('#pwForm').reset();
+  $('#pwErr').hidden = true;
+  $('#pwModal').classList.add('on');
+}
+function closePwModal(){ $('#pwModal').classList.remove('on'); }
+
+async function submitPw(ev){
+  ev.preventDefault();
+  const cur = $('#pwCurrent').value, n1 = $('#pwNew').value, n2 = $('#pwNew2').value;
+  const errEl = $('#pwErr');
+  const failMsg = (m) => { errEl.textContent = m; errEl.hidden = false; return false; };
+  errEl.hidden = true;
+  if(n1.length < 8) return failMsg('새 비밀번호는 8자 이상이어야 합니다.');
+  if(n1 !== n2) return failMsg('새 비밀번호 확인이 일치하지 않습니다.');
+  if(n1 === cur) return failMsg('이전과 다른 비밀번호를 입력하세요.');
+  const btn = $('#pwSubmit'); btn.disabled = true; btn.textContent = '변경 중…';
+  try {
+    const data = await apiRequest('/api/me/password', { method:'POST', body:{ currentPassword: cur, newPassword: n1 } });
+    if(data.token) saveSession(data.token, null);
+    if(data.user){ data.user.mustChangePassword = false; saveSession(null, data.user); setAccountUI(data.user); }
+    closePwModal();
+    toast('비밀번호를 변경했습니다');
+  } catch(err){
+    failMsg(err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '변경';
+  }
+}
+
+/* ---- 사용자 관리 (관리자) ---- */
+const usersState = { list: [], editing: null };
+
+async function openUsersModal(){
+  $('#usersModal').classList.add('on');
+  $('#userListView').hidden = false;
+  $('#userFormView').hidden = true;
+  await loadUsers();
+}
+function closeUsersModal(){ $('#usersModal').classList.remove('on'); }
+
+async function loadUsers(){
+  const body = $('#usersBody');
+  body.innerHTML = '<tr><td colspan="5" class="utable-sub">불러오는 중…</td></tr>';
+  try {
+    const data = await apiRequest('/api/admin/users');
+    usersState.list = data.users || [];
+    renderUsers();
+  } catch(err){
+    if(err.status === 401 || err.status === 403){ closeUsersModal(); sessionLost(err.message); return; }
+    body.innerHTML = '<tr><td colspan="5" style="color:#dc2626">' + esc(err.message) + '</td></tr>';
+  }
+}
+
+function renderUsers(){
+  const me = (CURRENT_USER || {}).username;
+  $('#usersBody').innerHTML = usersState.list.map(u => {
+    const self = u.username === me;
+    return '<tr>'
+      + '<td><b>' + esc(u.username) + '</b>' + (self ? ' <span class="tag ok">나</span>' : '')
+      + '<div class="utable-sub">' + (u.lastLoginAt ? '최근 로그인 ' + esc(String(u.lastLoginAt).slice(0, 10)) : '로그인 기록 없음') + '</div></td>'
+      + '<td>' + esc(u.displayName || u.username) + (u.mustChangePassword ? '<div class="utable-sub">비번 변경 필요</div>' : '') + '</td>'
+      + '<td>' + (u.role === 'admin' ? '<span class="tag corp">관리자</span>' : '<span class="tag gray">일반</span>') + '</td>'
+      + '<td>' + (u.active ? '<span class="tag ok">사용</span>' : '<span class="tag risk">중지</span>') + '</td>'
+      + '<td class="utable-act"><button class="mini" data-edit="' + esc(u.username) + '" type="button">수정</button>'
+      + (self ? '' : '<button class="mini danger" data-del="' + esc(u.username) + '" type="button">삭제</button>') + '</td>'
+      + '</tr>';
+  }).join('') || '<tr><td colspan="5" class="utable-sub">사용자가 없습니다.</td></tr>';
+  $$('#usersBody [data-edit]').forEach(b => { b.onclick = () => openUserForm(b.dataset.edit); });
+  $$('#usersBody [data-del]').forEach(b => { b.onclick = () => removeUser(b.dataset.del); });
+}
+
+function openUserForm(username){
+  const u = username ? usersState.list.find(x => x.username === username) : null;
+  usersState.editing = u || null;
+  $('#userFormTitle').textContent = u ? ('사용자 수정 · ' + u.username) : '새 사용자 추가';
+  $('#ufId').value = u ? u.username : '';
+  $('#ufId').readOnly = !!u;
+  $('#ufName').value = u ? (u.displayName || '') : '';
+  $('#ufRole').value = u ? u.role : 'user';
+  $('#ufActive').checked = u ? u.active !== false : true;
+  $('#ufActiveLabel').hidden = !u;
+  $('#ufPw').value = '';
+  $('#ufPw').required = !u;
+  $('#ufPwText').textContent = u ? '새 비밀번호 (변경할 때만 입력)' : '초기 비밀번호 (8자 이상)';
+  $('#ufErr').hidden = true;
+  $('#userListView').hidden = true;
+  $('#userFormView').hidden = false;
+  $('#ufId').focus();
+}
+
+async function submitUserForm(ev){
+  ev.preventDefault();
+  const errEl = $('#ufErr');
+  const failMsg = (m) => { errEl.textContent = m; errEl.hidden = false; };
+  errEl.hidden = true;
+  const username = $('#ufId').value.trim();
+  const displayName = $('#ufName').value.trim();
+  const password = $('#ufPw').value;
+  const role = $('#ufRole').value;
+  const active = $('#ufActive').checked;
+  const btn = $('#ufSave'); btn.disabled = true;
+  try {
+    if(usersState.editing){
+      const body = { displayName, role, active };
+      if(password) body.password = password;
+      const res = await apiRequest('/api/admin/users/' + encodeURIComponent(usersState.editing.username), { method:'PATCH', body });
+      if(res.token) saveSession(res.token, null);
+      if(res.user && CURRENT_USER && res.user.username === CURRENT_USER.username){ saveSession(null, res.user); setAccountUI(res.user); }
+      toast('저장했습니다');
+    } else {
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/.test(username)) return failMsg('아이디는 영문·숫자로 시작하는 3~32자(영문/숫자/._-)로 입력하세요.');
+      if(password.length < 8) return failMsg('초기 비밀번호는 8자 이상이어야 합니다.');
+      await apiRequest('/api/admin/users', { method:'POST', body:{ username, displayName, password, role } });
+      toast('사용자를 추가했습니다');
+    }
+    $('#userFormView').hidden = true;
+    $('#userListView').hidden = false;
+    await loadUsers();
+  } catch(err){
+    failMsg(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function removeUser(username){
+  if(!confirm("'" + username + "' 사용자를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.")) return;
+  try {
+    await apiRequest('/api/admin/users/' + encodeURIComponent(username), { method:'DELETE' });
+    toast('삭제했습니다');
+    await loadUsers();
+  } catch(err){ toast(err.message); }
+}
+
+if($('#loginForm')) $('#loginForm').addEventListener('submit', doLogin);
+if($('#pwForm')) $('#pwForm').addEventListener('submit', submitPw);
+if($('#userForm')) $('#userForm').addEventListener('submit', submitUserForm);
+if($('#btnChangePw')) $('#btnChangePw').onclick = openPwModal;
+if($('#btnAdminUsers')) $('#btnAdminUsers').onclick = openUsersModal;
+if($('#btnLogout')) $('#btnLogout').onclick = () => { if(confirm('로그아웃할까요?')) doLogout(); };
+if($('#pwClose')) $('#pwClose').onclick = closePwModal;
+if($('#usersClose')) $('#usersClose').onclick = closeUsersModal;
+if($('#btnAddUser')) $('#btnAddUser').onclick = () => openUserForm(null);
+if($('#ufCancel')) $('#ufCancel').onclick = () => { $('#userFormView').hidden = true; $('#userListView').hidden = false; };
+if($('#pwModal')) $('#pwModal').onclick = e => { if(e.target.id === 'pwModal') closePwModal(); };
+if($('#usersModal')) $('#usersModal').onclick = e => { if(e.target.id === 'usersModal') closeUsersModal(); };
 
 /* ================= 준비 ================= */
 function boot(data){
@@ -398,6 +788,11 @@ function boot(data){
 function renderSubtitle(){
   const m = state.meta, s = m.stats || {};
   const d = (m.collectedAt || '').slice(0,16).replace('T',' ');
+  if(!m.collectedAt){
+    $('#subtitle').textContent = state.notices.length ? `${state.notices.length.toLocaleString()}건` : '공고 데이터 없음';
+    $('#updatedAt').textContent = '';
+    return;
+  }
   $('#subtitle').textContent = `${m.today || ''} 기준 · ${(s.total||state.notices.length).toLocaleString()}건 · ${d.slice(11)} 갱신`;
   $('#updatedAt').textContent = d ? `수집 ${d.slice(5)}` : '';
 }
@@ -615,7 +1010,7 @@ function openDetail(id){
   let elig = n.eligibility ? esc(n.eligibility) :
     `<span style="color:#94a3b8">본문에서 자격요건을 자동 추출하지 못했습니다. 첨부 공고문 원문에서 확인하세요.</span>`;
   const riskNote = n.employmentRisk
-    ? `<div class="hint" style="background:#fef3c7;color:#92400e">⚠ 겸업 체크: 개인사업자·상근·전담·용역계약 등이 요구되는 공고로 보입니다. 포스코DX 재직 상태에서 계약 형태를 원문으로 확인하세요.</div>`
+    ? `<div class="hint" style="background:#fef3c7;color:#92400e">⚠ 겸업 체크: 개인사업자·상근·전담·용역계약 등이 요구되는 공고로 보입니다. 재직자(겸업 제한) 상태에서 계약 형태를 원문으로 확인하세요.</div>`
     : emp.some(e=>e.startsWith('재직자'))
       ? `<div class="hint" style="background:#ecfdf5;color:#065f46">✓ 재직자 병행이 쉬운 유형(평가·심의·자문·멘토·강사)으로 분류됩니다. 위촉 방식·활동 시간을 원문에서 확인하세요.</div>`
       : `<div class="hint">겸업·계약 형태가 본문에서 명확히 확인되지 않았습니다. ‘상근/전담/개인사업자’ 요구 여부를 원문에서 확인하세요.</div>`;
@@ -725,7 +1120,13 @@ function closeSheet(){
 }
 $('#scrim').onclick = closeSheet;
 $('#btnClose').onclick = closeSheet;
-document.addEventListener('keydown', e => { if(e.key === 'Escape'){ closeSheet(); $('#infoModal').classList.remove('on'); } });
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  closeSheet();
+  $('#infoModal').classList.remove('on');
+  $('#pwModal').classList.remove('on');
+  $('#usersModal').classList.remove('on');
+});
 
 $('#btnSave').onclick = () => {
   const n = state.current; if(!n) return;
@@ -834,16 +1235,49 @@ $('#infoClose').onclick = () => $('#infoModal').classList.remove('on');
 $('#infoModal').onclick = e => { if(e.target.id === 'infoModal') $('#infoModal').classList.remove('on'); };
 
 /* ================= 시작 ================= */
-if(DATA){
-  boot(DATA);
-} else {
-  fetch('data/notices.json').then(r => r.json()).then(notices => {
-    return fetch('data/educations.json').then(r => r.json()).then(educations =>
-      fetch('data/meta.json').then(r => r.json()).then(meta => ({notices, educations, meta})));
-  }).then(d => boot(d)).catch(() => {
-    $('#list').innerHTML = `<div class="empty" style="grid-column:1/-1"><strong>데이터를 불러오지 못했습니다</strong>collect.py를 실행해 data.js를 만들거나, 로컬 서버로 열어 주세요.</div>`;
+function loadScript(src){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('script load failed: ' + src));
+    document.head.appendChild(s);
   });
 }
+
+/* WORKER_API_BASE 가 비어 있을 때 — 지금까지처럼 공개 데이터로 바로 동작 */
+async function startLegacy(){
+  showGate(false);
+  try { await loadScript('data.js'); } catch(e){ /* data.js 없으면 아래 fetch 시도 */ }
+  if(window.RADAR_DATA){ boot(window.RADAR_DATA); return; }
+  try {
+    const [notices, educations, meta] = await Promise.all([
+      fetch('data/notices.json').then(r => r.json()),
+      fetch('data/educations.json').then(r => r.json()),
+      fetch('data/meta.json').then(r => r.json())
+    ]);
+    boot({ notices, educations, meta });
+  } catch(e){
+    $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1"><strong>데이터를 불러오지 못했습니다</strong>collect.py를 실행해 data.js를 만들거나, 로컬 서버로 열어 주세요.</div>';
+  }
+}
+
+/* WORKER_API_BASE 설정 시 — 로그인 전에는 공고 데이터를 요청하지 않는다 */
+async function startAuth(){
+  showGate(true);
+  setLoginError('');
+  if(!getToken()) return;            // 로그인 화면 유지
+  try {
+    const me = await apiRequest('/api/me');
+    saveSession(null, me.user);
+    await enterApp(me.user);
+  } catch(err){
+    if(err.status === 401 || err.status === 403){ clearSession(); setAccountUI(null); setLoginError(''); return; }
+    setLoginError(err.message);
+  }
+}
+
+if(AUTH_MODE) startAuth(); else startLegacy();
 /* PWA: 로컬 서버(http/https)에서만 서비스워커 등록. 파일로 열면 조용히 건너뜀 */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));

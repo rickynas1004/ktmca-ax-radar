@@ -3,3 +3,10 @@ __pycache__/
 preview-*.png
 .DS_Store
 data/cache/
+
+# 2026-11-28 인증 모드 배포: 전체 공고 사본은 저장소에 올리지 않는다(GitHub Pages 공개 열람 차단)
+# 로컬 파일은 유지되므로 collect.py / 로컬 공개 모드는 그대로 동작한다.
+data.js
+data/notices.json
+data/educations.json
+data/meta.json

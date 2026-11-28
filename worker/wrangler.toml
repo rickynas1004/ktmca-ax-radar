@@ -1,0 +1,34 @@
+# 경영지도사·AX 공고 레이더 — API Worker
+# 배포 전 준비:
+#   1) KV 네임스페이스 생성 → 아래 id / preview_id 채우기
+#        npx wrangler kv namespace create RADAR_KV
+#        npx wrangler kv namespace create RADAR_KV --preview
+#   2) 시크릿 등록 (wrangler secret put TOKEN_SECRET / BOOTSTRAP_SECRET / UPLOAD_SECRET)
+#   3) npx wrangler deploy
+name = "kmtca-radar-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# 공고 데이터·사용자 저장소 (KV)
+[[kv_namespaces]]
+binding = "RADAR_KV"
+id = "238d17996c6e4fd3a8a9ec7569fdf1e6"
+preview_id = "f1a0c492f71b4f208b6d5003529c5aef"
+
+[vars]
+# 비밀이 아닌 설정만. 비밀값은 `wrangler secret put`으로 넣는다.
+ENVIRONMENT = "production"
+# 세션 토큰 만료(초). 기본 7일.
+SESSION_TTL = "604800"
+# 비밀번호 해시 반복 횟수(기본 100000 = Workers WebCrypto 상한).
+# ⚠ Workers Free 플랜은 요청당 CPU 가 10ms 라서 로그인이 `Worker exceeded resource limits`(1102)로
+#    실패할 수 있다(PBKDF2 100000회 ≈ 16ms). 그때는 5000~8000 으로 낮추면 로그인이 통과한다.
+#    유료 플랜($5/월, CPU 30초 기본)이면 그대로 둔다.
+# 2026-11-28: 사용자 계정이 Free 플랜이라 5000으로 낮춰 배포함(로그인 정상 확인).
+PBKDF2_ITERATIONS = "5000"
+# 허용 오리진(콤마 구분). 기본값 외에 추가할 때만 사용.
+# ALLOWED_ORIGINS = "https://rickynas1004.github.io"
+
+[observability]
+enabled = true

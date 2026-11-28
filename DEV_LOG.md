@@ -466,3 +466,110 @@ NIPA · NIA · KISA · KDATA · TIPA(입찰 마감일은 첨부 공고서 PDF에
 - 공고 2,512 → **2,119건** · 진행(마감일 확인) **1,536** · 상시·날짜미상 **223** · 마감 360
 - 전문가 풀 3건 · 수행기관·법인 8건 (마감일 확인 기준). 마감일이 실제로 지난 2025~2026년 초 전문가 모집이 그동안 '상시'로 잘못 노출되던 것이 정리된 결과.
 - 검증: 기본 1,536=기대 1,536, 상시·날짜미상 223=기대 223, 옛 공고 잔존 0, 콘솔 에러 0
+
+---
+
+## 2026-11-28 (3차) — 지인 공유용 로그인 · 사용자 관리 (Cloudflare Workers + KV)
+
+### 1) 왜
+- 앱을 지인 몇 명에게 공유하려면 **아무나 열람하지 못하게** 하고, 사람마다 계정을 따로 주고 싶었다.
+- GitHub Pages 는 정적 호스팅이라 서버측 인증을 둘 수 없다 → **Cloudflare Workers(무료 한도) + KV** 를 백엔드로 두고
+  프론트엔드는 Pages 그대로 유지하는 구조로 갔다.
+
+### 2) 백엔드 (`worker/`)
+- `src/index.js` 단일 모듈. 라우팅·인증·사용자 관리·공고 업로드를 모두 담당.
+- 비밀번호: **PBKDF2-SHA256 100,000회 + 사용자별 16바이트 난수 솔트**(Workers WebCrypto 반복 상한이 100,000).
+- 세션: **HMAC-SHA256 서명 토큰**, 기본 7일. 권한·활성 상태는 토큰이 아니라 매 요청 KV에서 다시 읽어
+  권한 회수·계정 중지가 즉시 반영된다. 비밀번호 변경/관리자 재설정 시 `tokenVersion` 을 올려 다른 기기 세션을 즉시 만료.
+- 로그인 실패 10회/10분 → 429. 없는 아이디도 같은 시간이 걸리도록 더미 해시를 계산(계정 존재 여부 노출 방지).
+- 자기 자신 삭제·권한 해제·비활성화 차단, 마지막 관리자 보호.
+- CORS: `https://rickynas1004.github.io` + `http://localhost:*` + `http://127.0.0.1:*` 만 허용, 그 외 오리진은 403.
+- KV 키: `user:<아이디>`, `radar_payload`(meta·notices·courses), `radar_payload_info`(health 용 요약).
+
+| 엔드포인트 | 설명 |
+|---|---|
+| `POST /api/login` · `GET /api/me` · `POST /api/me/password` | 로그인·내 정보·본인 비번 변경 |
+| `GET /api/notices` | 인증된 사용자에게만 공고 데이터 |
+| `GET/POST /api/admin/users`, `PATCH/DELETE /api/admin/users/:username` | 사용자 목록·추가·수정(비번 재설정 포함)·삭제 |
+| `POST /api/admin/notices` | 수집기 업로드(관리자 토큰 또는 `X-Upload-Secret`) |
+| `POST /api/bootstrap` | 최초 관리자 1회 생성(이후 409) |
+| `GET /api/health` | 상태·마지막 업로드 정보 |
+
+### 3) 프론트엔드
+- `config.js` 한 줄(`apiBase`)로 모드를 바꾼다. **비어 있으면 지금까지의 공개 모드 그대로**(GitHub Pages 라이브 무영향),
+  주소를 넣으면 **로그인 게이트 + 사용자 관리 모드**.
+- 로그인 모드에서는 **로그인 전에 `data.js`·`/api/notices` 를 요청하지 않는다**(테스트로 확인).
+- 헤더 계정 바: 이름 + 권한 배지 + `비밀번호 변경` + `사용자 관리`(관리자만) + `로그아웃`.
+- `사용자 관리` 모달: 목록(아이디·이름·권한·상태·최근 로그인), 추가, 이름/권한/사용여부 수정, 비밀번호 재설정, 삭제.
+  초기화된 계정은 다음 로그인 때 **비밀번호 변경 모달이 자동으로 뜬다**.
+- 개인 소속 노출 문구 제거: `포스코DX 재직 상태에서…` → `재직자(겸업 제한) 상태에서 계약 형태를 원문으로 확인하세요.`
+- `sw.js`: `/api/*` 와 외부 오리진은 **절대 캐시하지 않음**(토큰·비밀번호 응답 보관 방지), 캐시 버전 갱신.
+- 함께 고친 버그: 헤더 장식 레이어(`.topbar::after`)가 검색어 지우기(✕) 버튼 클릭을 가로채던 문제 → `pointer-events:none`.
+
+### 4) 수집기
+- `collect.py --upload-url <Worker>/api/admin/notices` (+ `--upload-secret` 또는 `RADAR_UPLOAD_SECRET`) 추가.
+  수집·저장이 끝난 뒤 자동 업로드하며, 업로드 실패는 `data/`·`data.js` 를 건드리지 않는다.
+- `--no-data-js` 추가: 인증 모드로 전환한 뒤 GitHub Pages 에 전체 공고 사본이 공개되는 것을 막을 때 사용.
+
+### 4-1) 배포 전 발견한 플랜 제약
+- Workers Free 는 **요청당 CPU 10ms** 인데 PBKDF2 100,000회는 실측 약 **16ms** → 로그인이 `1102`(CPU 초과)로 실패할 수 있다.
+  → `PBKDF2_ITERATIONS` 를 vars 로 조절하도록 했고(기본 100,000, 저장된 사용자별 횟수로 검증), 무료 플랜은 5,000 권장.
+  유료 플랜($5/월, CPU 30초)이면 기본값 그대로 쓴다. 공고 조회는 해시가 없어 영향 없음.
+
+### 5) 검증 (모두 로컬, 실제 런타임/브라우저)
+| 구분 | 내용 | 결과 |
+|---|---|---|
+| API 인프로세스 | Node + 메모리 KV, 92개 시나리오(로그인·잘못된 비번·비인증 401·본인 비번 변경·관리자 CRUD·자기보호·업로드·CORS·레이트리밋) | 92/92 |
+| API 실런타임 | `wrangler dev`(workerd + Miniflare KV) 동일 92개 | 92/92 |
+| UI 종단 | Playwright Chromium: 게이트·로그인 실패/성공·대시보드·검색·상세·사용자 추가/수정/비번초기화/삭제·일반사용자 권한·세션 유지·모바일(390×844)·공개모드 회귀 | 50/50 |
+| 데이터 | 실제 공고 2,119건·교육 196건 업로드(3.53MB) 후 화면 확인 | 정상 |
+
+스크린샷: `evidence/kmtca-radar-auth/` (로그인·대시보드·사용자관리·상세·모바일·공개모드)
+
+### 6) 남은 일 (사용자 결정 필요)
+- Cloudflare 계정 연결(`wrangler login` 또는 API 토큰)과 KV 생성 → `wrangler deploy`.
+- 최초 관리자 1명 생성(`/api/bootstrap`) 후 `config.js` 에 Worker 주소 입력 → GitHub Pages 푸시.
+- 배포 전까지 **`origin/main` 은 건드리지 않았다**(라이브 서비스 유지).
+- 배포 절차·API·보안 메모는 `worker/README.md` 에 정리.
+
+---
+
+## 2026-11-28 (4차) — Cloudflare Workers 실제 배포 · GitHub Pages 연결
+
+### 1) 계정·배포 정보
+| 항목 | 값 |
+|---|---|
+| Worker URL | `https://kmtca-radar-api.rickynas7.workers.dev` (workers.dev subdomain `rickynas7`) |
+| 스크립트명 | `kmtca-radar-api` (Account ID `a3350078a0977927d42963500a467548`) |
+| KV `RADAR_KV` | `238d17996c6e4fd3a8a9ec7569fdf1e6` |
+| KV preview | `f1a0c492f71b4f208b6d5003529c5aef` → `wrangler.toml` 반영 완료 |
+| vars | `ENVIRONMENT=production`, `SESSION_TTL=604800`, `PBKDF2_ITERATIONS=5000` (Free 플랜 CPU 10ms 대응) |
+| 시크릿 | `TOKEN_SECRET`·`BOOTSTRAP_SECRET`·`UPLOAD_SECRET` 등록(값은 저장소 밖에 보관, git 미포함) |
+
+- 이 실행 환경에는 Node/npm 이 없어 `wrangler deploy` 대신 **Cloudflare REST API**(Workers scripts PUT + secrets PUT + subdomain)로 배포했다.
+  결과물은 `wrangler.toml` 과 동일하며, Node 가 있는 환경에서는 그대로 `npx wrangler deploy` 를 쓰면 된다.
+- Free 플랜 실측: `PBKDF2_ITERATIONS=5000` 에서 로그인 200·약 0.65초, `1102` 리소스 초과 없음.
+
+### 2) 초기 데이터
+- `POST /api/bootstrap` → 관리자 `nas7`(표시 이름 `나종철`) 201 생성.
+- `POST /api/admin/notices`(X-Upload-Secret) ← `data/notices.json`+`data/educations.json`+`data/meta.json` (3.53MB)
+  → 공고 **2,119건** · 교육 **196건** KV `radar_payload` 저장.
+
+### 3) API 검증 (실배포 URL, 19/19 통과)
+health·PBKDF2 5000·로그인·`/api/me`·notices 2,119/196·관리자 목록·사용자 추가→로그인→조회→권한 403→삭제·
+토큰 없음/위조 401·허용 밖 오리진 403·틀린 비번 401·bootstrap 재실행 차단.
+※ KV list 는 최종 일관성 때문에 새 계정이 목록에 뜨기까지 수십 초 걸릴 수 있음(버그 아님).
+
+### 4) 프론트엔드 연결
+- `config.js` `apiBase = "https://kmtca-radar-api.rickynas7.workers.dev"` → 로그인 게이트 모드로 전환.
+- `index.html` 은 `AUTH_MODE` 일 때 `data.js` 를 로드하지 않고 `/api/notices` 만 호출(코드 확인).
+- 공개 사본 차단: `data.js`·`data/notices.json`·`data/educations.json`·`data/meta.json` 을 **git 추적에서 제외**
+  (`git rm --cached` + `.gitignore`, 로컬 파일 유지). Pages 에서 전체 공고 직접 열람 불가.
+- `sw.js`: 미리 캐시 목록에서 `data.js` 제거, 캐시 버전 `v2026-11-28d` 로 갱신.
+
+### 5) 이후 수집·업로드
+```bash
+cd apps/kmtca-radar
+RADAR_UPLOAD_SECRET=<UPLOAD_SECRET> python3 collect.py --no-data-js \
+  --upload-url https://kmtca-radar-api.rickynas7.workers.dev/api/admin/notices
+```

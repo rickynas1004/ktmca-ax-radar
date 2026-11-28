@@ -72,7 +72,7 @@ SESSION.headers.update(HEADERS)
 REFRESH = False
 VERBOSE = True
 START_TS = time.time()
-TIME_BUDGET = 235          # 초. 남은 시간이 없으면 새 상세 수집을 멈추고 지금까지 모은 것으로 저장한다.
+TIME_BUDGET = int(os.environ.get("RADAR_BUDGET", "260"))   # 초. 남은 시간이 없으면 새 상세 수집을 멈추고 지금까지 모은 것으로 저장한다.
 
 
 # ----------------------------------------------------------------------------
@@ -93,15 +93,25 @@ def cache_path(key: str, ext: str = "html") -> str:
 
 
 def http_get(url: str, *, cache_key: Optional[str] = None, ext: str = "html",
-             timeout: int = 30, binary: bool = False, allow_404: bool = True):
-    """캐시 지원 GET. 반환: bytes | str | None"""
+             timeout: int = 30, binary: bool = False, allow_404: bool = True,
+             verify: bool = True):
+    """캐시 지원 GET. 반환: bytes | str | None
+
+    verify=False 는 공개 게시판의 인증서 체인이 requests 와 맞지 않는 기관
+    (한국데이터산업진흥원)에만 쓴다. 로그인·개인정보가 없는 읽기 전용 요청이다.
+    """
     if cache_key:
         p = cache_path(cache_key, ext)
         if os.path.exists(p) and not REFRESH:
             data = open(p, "rb").read()
             return data if binary else data.decode("utf-8", "replace")
     try:
-        r = SESSION.get(url, timeout=timeout, headers={"Referer": url})
+        if verify:
+            r = SESSION.get(url, timeout=timeout, headers={"Referer": url})
+        else:
+            import urllib3
+            urllib3.disable_warnings()
+            r = SESSION.get(url, timeout=timeout, headers={"Referer": url}, verify=False)
         if r.status_code != 200:
             if allow_404:
                 return None
@@ -431,12 +441,46 @@ AX_RULES: List[Tuple[str, List[str]]] = [
     ("디지털교육", ["디지털 교육", "디지털교육", "ai 교육", "ai교육", "디지털 특성화"]),
 ]
 
-EXPERT_KEYS = ["전문가 모집", "전문가를 모집", "전문가 공모", "전문가 선정",
-               "컨설턴트 모집", "컨설턴트를 모집", "컨설턴트 공모", "컨설턴트 선정",
-               "평가위원", "심의위원", "자문위원", "자문단", "멘토 모집", "멘토단",
-               "강사 모집", "강사단", "수행기관 모집", "수행기관 선정", "수행기관 공모",
-               "위촉", "인력풀", "전문가 pool", "전문가 등록", "심사위원", "평가단",
-               "컨설팅 위원", "위탁기관 모집", "전문위원"]
+# --- 성격 분류 신호 -----------------------------------------------------------------
+# 전문가 개인(풀·평가·자문·멘토·강사)과 수행기관·법인(운영기관·공급기업·용역)을 나눈다.
+# 제목 신호를 우선하고, 본문 신호는 '모집·선정' 문맥일 때만 보조로 쓴다.
+EXPERT_TITLE_RE = re.compile(
+    r"(전문가|평가위원|심의위원|자문위원|자문단|자문역|위원단|예비위원|심사위원|심사단|평가단|"
+    r"멘토(?!링)|컨설턴트|컨설팅\s*위원|강사|전문위원|인력풀|인력\s*pool|pool|고문|"
+    r"상담위원|지도위원|코디네이터|조사원|감리원|서포터즈|평가위원단|선정위원)")
+# 제목에서 '모집·선정'의 대상이 전문가 개인임을 강하게 말하는 표현
+STRONG_EXPERT_RE = re.compile(
+    r"(평가위원|심의위원|자문위원|자문단|위원단|예비위원|심사위원|심사단|평가단|멘토단|"
+    r"컨설턴트\s*(?:모집|등록|공모|pool)|전문가\s*(?:모집|등록|공모|pool|풀|상시자문)|인력풀|"
+    r"인력\s*pool|전문위원|상담위원|지도위원|코디네이터|조사원|감리원|고문\s*변호사|"
+    r"강사\s*(?:모집|단|pool)|위원\s*모집|위촉위원|선정위원|pool)")
+# 전문가·위원 단어 바로 뒤에 '모집'이 와야 한다('참여기업 모집', '전문가 활용 지원'은 제외)
+RECRUIT_EXPERT_RE = re.compile(
+    r"(전문가|평가위원|심의위원|자문위원|자문단|위원단|예비위원|심사위원|심사단|평가단|"
+    r"멘토(?!링)|컨설턴트|강사|전문위원|상담위원|조사원|고문|인력풀|pool)[^,。\n기업활용지원]{0,6}?"
+    r"(모집|선정|공모|위촉|등록)")
+# 수행기관·법인을 실제로 모집·선정하는 제목만
+CORP_RECRUIT_RE = re.compile(
+    r"((?:수행기관|운영기관|공급기업|위탁기관|컨설팅기관|전문기관|운영사|감리기관|회계기관|지정기관|수탁기관)"
+    r"[^,。\n]{0,18}?(?:모집|선정|공모|공고))"
+    r"|(입찰\s*(?:공고|재공고)|용역\s*(?:입찰|계약|공고)|사업자\s*선정|운영자\s*선정|위탁\s*운영)")
+CORP_TITLE_RE = CORP_RECRUIT_RE
+BENEFICIARY_RE = re.compile(
+    r"(입주기업|참여\s*기업|수요기업|창업가|멘티|수혜기업|참여\s*소상공인|소상공인\s*모집|"
+    r"중소기업\s*모집|참가기업|이용기업|신청기업|지원기업|참여\s*희망기업|희망기업|"
+    r"지원대상|참여\s*연구기관|오픈이노베이션|활용\s*지원|활용사업|지원\s*모집|"
+    r"예비창업자|창업자|창업팀|기업\s*상시\s*모집)")
+NOISE_RE = re.compile(r"(채용|임기제|공무원|합격자|서류심사|면접심사|결과\s*안내|유의사항|선정결과|설명회|개최\s*결과|심의위원회|포상)")
+KG_RE = re.compile(r"경영지도사")
+# 경영지도사 외 전문자격만 요구하는 공고(고문변호사·회계사 등) → '내가 지원 검토'로 단정하지 않음
+OTHER_PRO_RE = re.compile(r"(변호사|공인회계사|세무사|노무사|변리사|감정평가사|건축사|기술사|행정사|의사|약사)")
+CORP_BODY_RE = re.compile(
+    r"(수행기관\s*(?:모집|선정|공모)|운영기관\s*(?:모집|선정|공모)|공급기업\s*(?:모집|선정)|"
+    r"위탁기관\s*(?:모집|선정)|입찰공고|용역\s*입찰|사업자\s*선정|컨소시엄)")
+EXPERT_BODY_RE = re.compile(
+    r"(평가위원|심의위원|자문위원|자문단|위원단|예비위원|심사위원|심사단|평가단|멘토단|"
+    r"컨설턴트\s*(?:모집|등록|공모)|전문가\s*(?:모집|등록|공모|pool|풀)|인력풀|강사\s*(?:모집|pool)|전문위원)")
+
 CORP_KEYS = ["개인사업자", "사업자등록", "사업자 등록", "법인사업자", "상근", "전담",
              "전일제", "용역계약", "용역 계약", "도급", "수행기관 등록", "기업진단기관",
              "컨설팅사", "컨설팅 회사", "업체 선정", "계약 체결"]
@@ -444,6 +488,9 @@ SUPPORT_KEYS = ["지원사업", "지원 사업", "바우처", "융자", "보조�
                 "지원 공고", "지원공고", "컨설팅 지원", "컨설팅지원"]
 EDU_KEYS = ["교육", "양성과정", "아카데미", "연수", "강좌", "과정 모집", "교육생", "아카데미",
             "실무교육", "특강", "세미나"]
+
+NATURE_EXPERT = "전문가모집"
+NATURE_CORP = "수행기관·법인참여"
 
 
 def has_kw(text_low: str, kw: str) -> bool:
@@ -454,9 +501,21 @@ def has_kw(text_low: str, kw: str) -> bool:
     return k in text_low
 
 
+def _last_match(regex: re.Pattern, s: str) -> int:
+    """제목에서 가장 뒤에 나오는 신호의 끝 위치. '운영기관 모집'(수행기관)처럼
+    전문가 단어가 수식어로만 쓰인 경우를 가려내는 데 쓴다."""
+    ms = list(regex.finditer(s))
+    return ms[-1].end() if ms else -1
+
+
 def classify(n: Dict[str, Any]) -> None:
-    blob = " ".join(str(n.get(k) or "") for k in ("title", "summary", "eligibility", "category"))
+    title = n.get("title") or ""
+    summary = str(n.get("summary") or "")
+    elig = str(n.get("eligibility") or "")
+    category = str(n.get("category") or "")
+    blob = " ".join([title, summary, elig, category])
     low = blob.lower()
+    body = " ".join([summary, elig, category])
 
     # --- AX 태그
     tags: List[str] = []
@@ -466,44 +525,86 @@ def classify(n: Dict[str, Any]) -> None:
     n["axTags"] = tags
 
     # --- 성격
-    nature = []
-    title = n.get("title") or ""
-    expert_score = sum(1 for k in EXPERT_KEYS if k in blob)
-    if expert_score >= 1:
-        nature.append("전문가모집")
-    elif n["source"] == "kmtca" and re.match(r"\s*\[?(모집|공고|위촉)\]", title):
-        # 지도사회 컨설팅 공지의 [모집] 관행
-        nature.append("전문가모집")
-    if any(k in blob for k in EDU_KEYS) and ("교육" in (n.get("title") or "") or "양성" in (n.get("title") or "")):
+    beneficiary = bool(BENEFICIARY_RE.search(title))
+    body_expert = bool(EXPERT_BODY_RE.search(body))
+    body_corp = bool(CORP_BODY_RE.search(body))
+    kg_qual = bool(KG_RE.search(title) or KG_RE.search(elig))
+    exp_pos = max(_last_match(STRONG_EXPERT_RE, title), _last_match(EXPERT_TITLE_RE, title))
+    corp_sig_pos = _last_match(CORP_TITLE_RE, title)
+    title_expert = exp_pos >= 0
+    title_corp = corp_sig_pos >= 0
+
+    expert = False
+    corp = False
+    noise = bool(NOISE_RE.search(title)) and not kg_qual
+    recruit_word = bool(re.search(r"(모집|선정|공모|위촉|등록|pool)", title))
+    rec_exp = bool(RECRUIT_EXPERT_RE.search(title)) or bool(
+        STRONG_EXPERT_RE.search(title) and recruit_word)
+    tight_exp = bool(RECRUIT_EXPERT_RE.search(title))
+    rec_corp = bool(CORP_RECRUIT_RE.search(title))
+    bid_like = bool(re.search(r"(용역|입찰\s*공고)", title))
+    if noise:
+        pass
+    elif bid_like and not tight_exp:
+        corp = True
+    elif beneficiary:
+        # 수혜기업·소상공인 모집 — '전문가·위원 모집'이 모집 대상일 때만 예외
+        expert = tight_exp or (kg_qual and corp_sig_pos < 0)
+    elif rec_exp and (not rec_corp or exp_pos >= corp_sig_pos):
+        expert = True
+    elif rec_corp:
+        corp = True
+        expert = kg_qual
+    elif kg_qual:
+        expert = True
+    # 지도사회 컨설팅 공지의 [모집]·[위촉] 관행
+    if not expert and not corp and not noise and n.get("source") == "kmtca" and not beneficiary \
+            and re.match(r"\s*\[?\s*(모집|위촉|공모)\s*\]?", title):
+        expert = True
+
+    nature: List[str] = []
+    if expert:
+        nature.append(NATURE_EXPERT)
+    if corp:
+        nature.append(NATURE_CORP)
+    if re.search(r"(교육|양성|아카데미|연수)", title) and any(k in blob for k in EDU_KEYS):
         nature.append("교육")
-    if any(k in blob for k in SUPPORT_KEYS):
-        nature.append("기업지원")
     if not nature:
-        nature.append("기타")
-    order = {"전문가모집": 0, "기업지원": 1, "교육": 2, "기타": 3}
+        if any(k in blob for k in SUPPORT_KEYS) or beneficiary:
+            nature.append("기업지원")
+        elif "교육" in blob:
+            nature.append("교육")
+        else:
+            nature.append("기타")
+    order = {NATURE_EXPERT: 0, NATURE_CORP: 1, "기업지원": 2, "교육": 3, "기타": 4}
     nature = sorted(dict.fromkeys(nature), key=lambda x: order.get(x, 9))
     n["nature"] = nature
     n["primaryNature"] = nature[0]
 
     # --- 겸업/재직 조건
     emp: List[str] = []
-    part_time = any(k in blob for k in ["평가위원", "심의위원", "자문위원", "자문단", "멘토",
-                                        "강사", "심사위원", "비상근", "위촉", "평가단"])
+    part_time = bool(expert or EXPERT_BODY_RE.search(blob) or any(
+        k in blob for k in ["비상근", "위촉", "평가위원", "자문위원", "멘토", "강사"]))
     full_time = any(k in blob for k in ["상근", "전담", "전일제", "풀타임"])
-    corp_signal = any(k in blob for k in CORP_KEYS)
+    corp_signal = any(k in blob for k in CORP_KEYS) or corp
     if part_time and not full_time:
         emp.append("재직자 가능·평가/자문위원")
-    if corp_signal and (full_time or "전문가모집" in nature or "컨설팅" in blob):
+    if corp:
+        emp.append("사업자·법인 참여")
+    if corp_signal and full_time and not part_time:
         emp.append("사업자·겸업주의")
     if "기업지원" in nature:
         emp.append("기업지원(컨설팅 연계)")
     n["employment"] = emp
-    n["employmentRisk"] = ("사업자·겸업주의" in emp) and not any(
+    n["employmentRisk"] = (("사업자·겸업주의" in emp) or (corp and full_time)) and not any(
         e.startswith("재직자") for e in emp)
+    n["expertQualified"] = kg_qual
 
     # --- 사용자 관점 한 줄
-    if "전문가모집" in nature and not n["employmentRisk"]:
+    if NATURE_EXPERT in nature and not n["employmentRisk"]:
         n["fit"] = "내가 지원 검토"
+    elif NATURE_CORP in nature and not n["employmentRisk"]:
+        n["fit"] = "법인·기관 참여 검토"
     elif n["employmentRisk"]:
         n["fit"] = "겸업 리스크"
     elif "기업지원" in nature:
@@ -512,6 +613,10 @@ def classify(n: Dict[str, Any]) -> None:
         n["fit"] = "내 교육"
     else:
         n["fit"] = "참고"
+    # 다른 전문자격만 요구하는 개인 모집(변호사·회계사 등)은 '내가 지원'으로 단정하지 않는다
+    if n["fit"] == "내가 지원 검토" and OTHER_PRO_RE.search(title + " " + elig) \
+            and not kg_qual:
+        n["fit"] = "자격요건 확인"
 
 
 # ----------------------------------------------------------------------------
@@ -1287,8 +1392,719 @@ def parse_bizinfo_detail(html_text: str, key: str) -> Dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------
+# 5) 과기정통부 · 중기부 산하기관 공개 게시판
+# ----------------------------------------------------------------------------
+# 2026-11-28 조사(research/경영지도사-앱-검토/산하기관-공고-조사-2026-11-28.md)에서
+# requests 단독 수집이 가능하다고 실측된 기관만 붙였다. 로그인·대기열·JS 렌더가
+# 필요한 KOSME·혁신바우처(mssmiv)·IITP·SEMAS 는 제외했다.
+
+DETAIL_PRIORITY_RE = re.compile(
+    r"(전문가|평가위원|심의위원|자문|위원단|예비위원|심사|평가단|멘토|컨설턴트|강사|고문|"
+    r"상담위원|수행기관|운영기관|공급기업|위탁|용역|입찰|경영지도사|지도사|컨설팅|pool|"
+    r"AX|AI|인공지능|디지털|데이터|스마트|조사원)")
+
+
+def region_text(html_text: str, start_markers: List[str], end_markers: List[str],
+                limit: int = 40000) -> str:
+    """게시판 상세 HTML 에서 본문 구간만 잘라 텍스트로 만든다."""
+    for sm in start_markers:
+        i = html_text.find(sm)
+        if i < 0:
+            continue
+        i = html_text.rfind("<", 0, i) if html_text.rfind("<", 0, i) >= 0 else i   # 잘린 태그 복원
+        seg = html_text[i:]
+        cut = len(seg)
+        for em in end_markers:
+            j = seg.find(em, 10)
+            if 0 < j < cut:
+                cut = j
+        return strip_tags(seg[:cut])[:limit]
+    return ""
+
+
+def pick_detail_targets(items: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
+    """제목이 전문가·수행기관·AX 쪽인 공고를 먼저 상세 수집한다."""
+    pri = [it for it in items if DETAIL_PRIORITY_RE.search(it["title"])]
+    rest = [it for it in items if not DETAIL_PRIORITY_RE.search(it["title"])]
+    return (pri + rest)[:limit]
+
+
+def _edu_from(rec: Dict[str, Any], board: str) -> Optional[Dict[str, Any]]:
+    if not re.search(r"(교육|양성|아카데미|연수)", rec["title"]):
+        return None
+    return {
+        "id": "edu:" + rec["id"], "noticeId": rec["id"], "title": rec["title"],
+        "org": rec["org"], "url": rec["url"], "source": rec["sourceLabel"],
+        "board": board, "date": rec.get("postedAt"), "periodEnd": rec.get("applyEnd"),
+        "summary": shorten(rec.get("summary") or "", 180),
+        "tags": [rec["sourceLabel"]] + rec.get("axTags", []),
+        "isCourse": is_course_title(rec["title"]),
+    }
+
+
+def add_notice(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]],
+               rec: Dict[str, Any], body_text: str = "") -> bool:
+    """필드 보강 → 분류 → 중복 확인 후 추가. 새로 추가되면 True."""
+    f = extract_fields_from_text(body_text) if body_text else {}
+    if not rec.get("summary"):
+        rec["summary"] = f.get("overview") or shorten(body_text, 300)
+    if not rec.get("eligibility"):
+        rec["eligibility"] = f.get("eligibility") or ""
+    if not rec.get("documents"):
+        rec["documents"] = f.get("documents") or []
+    if not rec.get("applyMethod"):
+        rec["applyMethod"] = f.get("applyMethod") or ""
+    if body_text and not rec.get("deadlineText"):
+        rec["deadlineText"] = f.get("deadlineText") or ""
+    rec["prerequisiteEdu"] = bool(f.get("prerequisiteEdu"))
+    rec["hasDetail"] = bool(body_text)
+    if not body_text:
+        rec["detailNote"] = rec.get("detailNote") or "목록 정보만 수집 · 본문은 원문 확인"
+
+    classify(rec)
+    if any(n["id"] == rec["id"] for n in notices):
+        return False
+    notices.append(rec)
+    edu = _edu_from(rec, rec.get("board") or "공고")
+    if edu:
+        educations.append(edu)
+    return True
+
+
+def _new_rec(source: str, label: str, board: str, org: str, title: str, url: str, **kw) -> Dict[str, Any]:
+    rec: Dict[str, Any] = {
+        "id": kw.pop("rid", f"{source}:{abs(hash(url)) % 10**10}"),
+        "source": source, "sourceLabel": label, "board": board, "org": org,
+        "title": title, "url": url,
+        "postedAt": kw.pop("posted", None), "applyStart": kw.pop("start", None),
+        "applyEnd": kw.pop("end", None), "deadlineText": kw.pop("deadline_text", ""),
+        "summary": kw.pop("summary", ""), "eligibility": kw.pop("eligibility", ""),
+        "documents": kw.pop("documents", []), "applyMethod": kw.pop("apply_method", ""),
+        "contact": kw.pop("contact", ""), "attachments": kw.pop("attachments", []),
+        "category": kw.pop("category", ""), "hasDetail": False, "detailNote": "",
+        "prerequisiteText": "", "prerequisiteEdu": False,
+    }
+    rec.update(kw)
+    return rec
+
+
+# --- NIPA 정보통신산업진흥원 --------------------------------------------------
+NIPA_BOARDS = [("/home/2-2", "사업공고", "biz"), ("/home/2-3", "입찰", "bid"), ("/home/2-1", "공지", "notice")]
+
+
+def collect_nipa(notices, educations, fast: bool, pages: int = 3, detail_limit: int = 18) -> int:
+    log("  · NIPA 사업공고·입찰·공지 …")
+    added = 0
+    for path, label, pid in NIPA_BOARDS:
+        items = []
+        for pg in range(1, pages + 1):
+            url = "https://www.nipa.kr" + path + (f"?curPage={pg}" if pg > 1 else "")
+            h = http_get(url, cache_key=f"nipa_{pid}_{pg}")
+            if not h:
+                break
+            found = 0
+            for row in re.split(r"<tr[^>]*>", h):
+                m = re.search(r'<a href="(/home/\d+-\d+/(\d+))"[^>]*>\s*(?:<!--.*?-->\s*)?(.*?)</a>', row, re.S)
+                if not m:
+                    continue
+                href, nid, raw_title = m.groups()
+                title = strip_tags(raw_title)
+                if not title:
+                    continue
+                per = re.search(r"신청기간\s*:\s*([^<]+)", row)
+                bcos = [b.strip() for b in re.findall(r'<span class="bco">\s*([^<]*?)\s*</span>', row)]
+                posted = next((smart_date(b) for b in bcos if smart_date(b)), None)
+                writer = next((b for b in bcos if b and not smart_date(b)), "")
+                start = end = None
+                if per:
+                    ds = re.findall(r"20\d{2}-\d{2}-\d{2}", per.group(1))
+                    if ds:
+                        start, end = ds[0], ds[-1]
+                items.append({"nid": nid, "title": title, "href": href, "writer": writer,
+                              "posted": posted, "start": start, "end": end})
+                found += 1
+            if found < 8:
+                break
+            time.sleep(0.25)
+        log(f"      {label} {len(items)}건")
+        targets = {it["nid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body = ""
+            if it["nid"] in targets and not over_budget():
+                d = http_get("https://www.nipa.kr" + it["href"], cache_key=f"nipa_view_{it['nid']}")
+                if d:
+                    body = region_text(d, ['id="BSNS_ANNC_CONT', '<td colspan="5">'],
+                                       ["<tr>", "<!-- 댓글", "satisfaction"])
+                    atts = [{"name": strip_tags(nm).strip(),
+                             "url": urljoin("https://www.nipa.kr", html.unescape(u))}
+                            for u, nm in re.findall(
+                                r'<a href="(/comm/getFile\?[^"]+)"[^>]*>\s*([^<(]+?)\s*\(파일크기', d)]
+                else:
+                    atts = []
+                time.sleep(0.25)
+            else:
+                atts = []
+            rec = _new_rec("nipa", "NIPA", label, "정보통신산업진흥원", it["title"],
+                           "https://www.nipa.kr" + it["href"], rid=f"nipa:{it['nid']}",
+                           posted=it["posted"], start=it["start"], end=it["end"],
+                           contact=it["writer"], attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- NIA 한국지능정보사회진흥원 ------------------------------------------------
+NIA_BOARDS = [("99835", "공지"), ("78336", "입찰")]
+
+
+def collect_nia(notices, educations, fast: bool, pages: int = 2, detail_limit: int = 16) -> int:
+    log("  · NIA 공지·입찰 …")
+    added = 0
+    for cb, label in NIA_BOARDS:
+        items = []
+        for pg in range(1, pages + 1):
+            url = (f"https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx={cb}"
+                   + (f"&pageIndex={pg}" if pg > 1 else ""))
+            h = http_get(url, cache_key=f"nia_{cb}_{pg}")
+            if not h:
+                break
+            found = 0
+            for chunk in re.split(r'<li class="[^"]*">', h):
+                m = re.search(r"doBbsFView\('\d+','(\d+)'", chunk)
+                if not m:
+                    continue
+                bid = m.group(1)
+                tm = re.search(r'title="([^"]+?)(?:-첨부파일 있음)?"', chunk)
+                title = strip_tags(tm.group(1)) if tm else ""
+                if not title:
+                    continue
+                dm = re.search(r"<em>(20\d{2}\.\d{2}\.\d{2})</em>", chunk)
+                items.append({"bid": bid, "title": title, "posted": smart_date(dm.group(1)) if dm else None})
+                found += 1
+            if found < 8:
+                break
+            time.sleep(0.25)
+        log(f"      {label} {len(items)}건")
+        targets = {it["bid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body, atts, start, end, deadline_text = "", [], None, None, ""
+            if it["bid"] in targets and not over_budget():
+                d = http_get(
+                    f"https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx={cb}&bcIdx={it['bid']}&parentSeq={it['bid']}",
+                    cache_key=f"nia_view_{cb}_{it['bid']}")
+                if d:
+                    body = region_text(d, ['<div class="con_area">'],
+                                       ['<div class="fileNew_area"', '<div class="sns_area"'])
+                    pm = re.search(r"(?:신청|접수|모집)\s*기간\s*[:：]\s*([^\n]{0,80})", body)
+                    if pm:
+                        deadline_text = shorten(pm.group(0), 80)
+                        ds = re.findall(r"20\d{2}\.\s*\d{1,2}\.\s*\d{1,2}", pm.group(1))
+                        if ds:
+                            start, end = smart_date(ds[0]), smart_date(ds[-1])
+                    atts = [{"name": strip_tags(nm).strip(),
+                             "url": urljoin("https://www.nia.or.kr", html.unescape(u))}
+                            for u, nm in re.findall(
+                                r'<a href="(/common/board/Download\.do[^"]+)"[^>]*>([^<]+)</a>', d)][:6]
+                time.sleep(0.25)
+            rec = _new_rec("nia", "NIA", label, "한국지능정보사회진흥원", it["title"],
+                           f"https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx={cb}&bcIdx={it['bid']}&parentSeq={it['bid']}",
+                           rid=f"nia:{cb}:{it['bid']}", posted=it["posted"], start=start, end=end,
+                           deadline_text=deadline_text, attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- KISA 한국인터넷진흥원 ----------------------------------------------------
+KISA_BOARDS = [("401", "공지"), ("403", "입찰")]
+
+
+def collect_kisa(notices, educations, fast: bool, pages: int = 2, detail_limit: int = 14) -> int:
+    log("  · KISA 공지·입찰 …")
+    added = 0
+    for bd, label in KISA_BOARDS:
+        items = []
+        for pg in range(1, pages + 1):
+            url = f"https://www.kisa.or.kr/{bd}" + (f"?page={pg}" if pg > 1 else "")
+            h = http_get(url, cache_key=f"kisa_{bd}_{pg}")
+            if not h:
+                break
+            for chunk in re.split(r"<tr[^>]*>", h):
+                m = re.search(rf'<a href="(/{bd}/form\?postSeq=(\d+)[^"]*)"[^>]*>(.*?)</a>', chunk, re.S)
+                if not m:
+                    continue
+                href, pid, raw = m.groups()
+                title = strip_tags(raw)
+                dm = re.search(r'<td class="date">\s*([\d\-\.]+)\s*</td>', chunk)
+                items.append({"pid": pid, "title": title, "href": html.unescape(href),
+                              "posted": smart_date(dm.group(1)) if dm else None})
+            # 상단 고정 공지(실제 상시 모집) — 목록 표 밖에 있는 경우
+            for pm in re.finditer(r'<p class="nor[^"]*">(.*?)</p>', h, re.S):
+                seg = pm.group(1)
+                am = re.search(rf'href="(/{bd}/form\?postSeq=(\d+)[^"]*)"', seg)
+                if not am:
+                    continue
+                title = strip_tags(re.sub(r'<a[^>]*>.*?</a>', '', seg))
+                title = re.sub(r"^\s*\[공지\]\s*", "", title).strip()
+                if title and not any(x["pid"] == am.group(2) for x in items):
+                    items.insert(0, {"pid": am.group(2), "title": title,
+                                     "href": f"/{bd}/form?postSeq={am.group(2)}", "posted": None})
+            time.sleep(0.25)
+        log(f"      {label} {len(items)}건")
+        targets = {it["pid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body, atts, contact, start, end, deadline_text = "", [], "", None, None, ""
+            if it["pid"] in targets and not over_budget():
+                d = http_get(urljoin("https://www.kisa.or.kr", it["href"]),
+                             cache_key=f"kisa_view_{bd}_{it['pid']}")
+                if d:
+                    tm = re.search(r'<div class="board_detail_info">\s*<h2>(.*?)</h2>', d, re.S)
+                    if tm:
+                        it["title"] = strip_tags(tm.group(1)) or it["title"]
+                    body = region_text(d, ['<div class="board_detail_contents">'],
+                                       ['<!-- 공공누리', '<div class="board_detail_attach"'])
+                    dept = re.search(r"<dt>담당부서</dt>\s*<dd>(.*?)</dd>", d, re.S)
+                    tel = re.search(r"<dt>전화</dt>\s*<dd>(.*?)</dd>", d, re.S)
+                    reg = re.search(r"<dt>등록일</dt>\s*<dd>(.*?)</dd>", d, re.S)
+                    contact = " ".join(strip_tags(x.group(1)) for x in (dept, tel) if x)
+                    if reg:
+                        it["posted"] = smart_date(strip_tags(reg.group(1))) or it["posted"]
+                    pm = re.search(r"(?:신청|접수|모집)\s*기간\s*[:：]?\s*([^\n]{0,60})", body)
+                    if pm:
+                        deadline_text = shorten(pm.group(0), 60)
+                        ds = re.findall(r"20\d{2}[\.\-/]\s*\d{1,2}[\.\-/]\s*\d{1,2}", pm.group(1))
+                        if ds:
+                            start, end = smart_date(ds[0]), smart_date(ds[-1])
+                    atts = [{"name": strip_tags(nm).strip(), "url": ""}
+                            for nm in re.findall(r'fnPostAttachDownload\([^)]*\)[^>]*>([^<]+)</a>', d)][:6]
+                time.sleep(0.25)
+            rec = _new_rec("kisa", "KISA", label, "한국인터넷진흥원", it["title"],
+                           urljoin("https://www.kisa.or.kr", it["href"]),
+                           rid=f"kisa:{bd}:{it['pid']}", posted=it["posted"], start=start, end=end,
+                           deadline_text=deadline_text, contact=contact, attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- KDATA 한국데이터산업진흥원 ------------------------------------------------
+KDATA_BOARDS = [("notice_01", "공지"), ("promotion_01", "새소식")]
+
+
+def collect_kdata(notices, educations, fast: bool, pages: int = 2, detail_limit: int = 12) -> int:
+    log("  · KDATA 공지·새소식 …")
+    added = 0
+    for bd, label in KDATA_BOARDS:
+        items = []
+        for pg in range(1, pages + 1):
+            url = f"https://www.kdata.or.kr/kr/board/{bd}/boardList.do" + (f"?pageIndex={pg}" if pg > 1 else "")
+            h = http_get(url, cache_key=f"kdata_{bd}_{pg}", verify=False)
+            if not h:
+                break
+            found = 0
+            for chunk in re.split(r"<li onclick=\"fnLinkView", h)[1:]:
+                m = re.match(r"\('(\d+)'\)", chunk)
+                if not m:
+                    continue
+                tid = m.group(1)
+                tm = re.search(r'<p class="tit">\s*<a[^>]*>(.*?)</a>', chunk, re.S)
+                dm = re.search(r'<p class="date">\s*([\d\-\.]+)\s*</p>', chunk)
+                if not tm:
+                    continue
+                items.append({"tid": tid, "title": strip_tags(tm.group(1)),
+                              "posted": smart_date(dm.group(1)) if dm else None})
+                found += 1
+            if found < 8:
+                break
+            time.sleep(0.25)
+        log(f"      {label} {len(items)}건")
+        targets = {it["tid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body, atts, deadline_text = "", [], ""
+            if it["tid"] in targets and not over_budget():
+                d = http_get(f"https://www.kdata.or.kr/kr/board/{bd}/boardView.do?bbsIdx={it['tid']}",
+                             cache_key=f"kdata_view_{bd}_{it['tid']}", verify=False)
+                if d:
+                    body = region_text(d, ['<div class="bbs_view">'],
+                                       ['<div class="no_prev_next"', "<div class=\"prev\""])
+                    pm = re.search(r"(?:공개|신청|접수|모집)\s*기간\s*[:：]?\s*([^\n]{0,60})", body)
+                    if pm:
+                        deadline_text = shorten(pm.group(0), 60)
+                    atts = [{"name": nm, "url": ""}
+                            for nm in re.findall(r'<a href="/fileDownload[^"]*"[^>]*>([^<]+)</a>', d)][:5]
+                time.sleep(0.25)
+            rec = _new_rec("kdata", "KDATA", label, "한국데이터산업진흥원", it["title"],
+                           f"https://www.kdata.or.kr/kr/board/{bd}/boardView.do?bbsIdx={it['tid']}",
+                           rid=f"kdata:{bd}:{it['tid']}", posted=it["posted"],
+                           deadline_text=deadline_text, attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- TIPA 중소기업기술정보진흥원 (입찰 마감일은 첨부 공고서 PDF) ------------------
+TIPA_BOARDS = [("s040101", "공지"), ("s040305", "입찰")]
+
+
+def tipa_pdf_deadline(url: str, key: str) -> Tuple[str, Optional[str]]:
+    data = http_get(url, cache_key=f"tipapdf_{key}", ext="pdf", binary=True, timeout=40)
+    if not data:
+        return "", None
+    txt = text_from_pdf(data, max_pages=6)
+    for pat in (r"마감\s*일\s*시?[^\n]{0,30}?(20\d{2}[./]\s*\d{1,2}[./]\s*\d{1,2}[^\n]{0,12})",
+                r"(?:입찰서|제안서)\s*제출[^\n]{0,40}?(20\d{2}[./]\s*\d{1,2}[./]\s*\d{1,2}[^\n]{0,12})",
+                r"제출\s*기한[^\n]{0,30}?(20\d{2}[./]\s*\d{1,2}[./]\s*\d{1,2})"):
+        m = re.search(pat, txt)
+        if m:
+            return shorten(re.sub(r"\s+", " ", m.group(0)), 80), smart_date(m.group(1))
+    return "", None
+
+
+def collect_tipa(notices, educations, fast: bool, pages: int = 2, detail_limit: int = 14) -> int:
+    log("  · TIPA 공지·입찰(PDF 마감일) …")
+    added = 0
+    for bd, label in TIPA_BOARDS:
+        items = []
+        for pg in range(1, pages + 1):
+            url = f"https://www.tipa.or.kr/{bd}" + (f"?page={pg}" if pg > 1 else "")
+            h = http_get(url, cache_key=f"tipa_{bd}_{pg}")
+            if not h:
+                break
+            found = 0
+            for chunk in re.split(r"<tr[^>]*>", h):
+                m = re.search(rf"<a href='(/{bd}/view/id/(\d+))' title=\"([^\"]*)\"", chunk)
+                if not m:
+                    continue
+                href, tid, title = m.groups()
+                dm = re.search(r"<td data-brl-flag=\"3\" >\s*(20\d{2}\.\d{2}\.\d{2})\s*</td>", chunk)
+                items.append({"tid": tid, "title": strip_tags(title), "href": href,
+                              "posted": smart_date(dm.group(1)) if dm else None})
+                found += 1
+            if found < 8:
+                break
+            time.sleep(0.25)
+        log(f"      {label} {len(items)}건")
+        targets = {it["tid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body, atts, deadline_text, end, contact = "", [], "", None, ""
+            if it["tid"] in targets and not over_budget():
+                d = http_get("https://www.tipa.or.kr" + it["href"],
+                             cache_key=f"tipa_view_{bd}_{it['tid']}")
+                if d:
+                    tm = re.search(r'<td colspan="6" class="post-title">\s*(.*?)\s*</td>', d, re.S)
+                    if tm:
+                        it["title"] = strip_tags(tm.group(1)) or it["title"]
+                    body = region_text(d, ['<div class="bbs-html">'], ['<div class="board_downloader"', "<div class=\"clearfix"])
+                    for u, nm in re.findall(r'<a href="(/' + bd + r'/file_down/id/[^"]+)"[^>]*>([^<]+)</a>', d):
+                        atts.append({"name": strip_tags(nm).strip(),
+                                     "url": urljoin("https://www.tipa.or.kr", html.unescape(u))})
+                    if bd == "s040305":
+                        pdfs = [a for a in atts if a["name"].lower().endswith(".pdf")]
+                        pdfs.sort(key=lambda a: 0 if re.search(r"공고서", a["name"]) else 1)
+                        if pdfs:
+                            deadline_text, end = tipa_pdf_deadline(
+                                pdfs[0]["url"], f"{it['tid']}_{abs(hash(pdfs[0]['name'])) % 10**6}")
+                time.sleep(0.25)
+            rec = _new_rec("tipa", "TIPA", label, "중소기업기술정보진흥원", it["title"],
+                           "https://www.tipa.or.kr" + it["href"], rid=f"tipa:{bd}:{it['tid']}",
+                           posted=it["posted"], end=end, deadline_text=deadline_text,
+                           contact=contact, attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- 비즈니스지원단(bizlink, 중기부·중진공 운영) --------------------------------
+BIZLINK_QUERIES = ["상담위원", "비즈니스지원단", "전문가", "컨설팅"]
+
+
+def collect_bizlink(notices, educations, fast: bool, detail_limit: int = 12) -> int:
+    log("  · 비즈니스지원단(bizlink) …")
+    items: List[Dict[str, Any]] = []
+    seen = set()
+
+    def harvest(h: str) -> None:
+        for chunk in re.split(r"<tr[^>]*>", h):
+            m = re.search(r"goView\('(\d+)'\)\">(.*?)</a>", chunk, re.S)
+            if not m:
+                continue
+            nid, title = m.group(1), strip_tags(m.group(2))
+            if not title or nid in seen:
+                continue
+            dm = re.search(r'<td class="cell4">\s*([\d/]+)\s*</td>', chunk)
+            rm = re.search(r'<td class="cell3">\s*([^<]*)\s*</td>', chunk)
+            posted = smart_date(dm.group(1)) if dm else None
+            if posted and posted < "2025-07-01":
+                continue    # 오래된 공지·안내문은 보지 않는다
+            seen.add(nid)
+            items.append({"nid": nid, "title": title, "posted": posted,
+                          "writer": strip_tags(rm.group(1)) if rm else ""})
+
+    base = "https://www.smes.go.kr/bizlink/board/noticeList.do"
+    h = http_get(base, cache_key="bizlink_list") or ""
+    harvest(h)
+    for k, q in enumerate(BIZLINK_QUERIES):
+        try:
+            r = SESSION.post(base, data={"boardCd": "notice", "searchKey": "title",
+                                         "searchString": q, "page": "1", "endRow": "15"}, timeout=30)
+            if r.status_code == 200:
+                harvest(r.text)
+                with open(cache_path(f"bizlink_q{k}"), "w", encoding="utf-8") as f:
+                    f.write(r.text)
+        except Exception as e:
+            log(f"    ! bizlink 검색 실패 {q} :: {e}")
+        time.sleep(0.3)
+    log(f"      목록 {len(items)}건")
+
+    targets = {it["nid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+    added = 0
+    for it in items:
+        body, atts = "", []
+        if it["nid"] in targets and not over_budget():
+            d = http_get(f"https://www.smes.go.kr/bizlink/board/noticeView.do?notiSeq={it['nid']}",
+                         cache_key=f"bizlink_view_{it['nid']}")
+            if d:
+                body = region_text(d, ["<th scope=\"row\">등록일</th>"], ["<th scope=\"row\">첨부파일</th>", "<div id=\"commentList\""])
+                atts = [{"name": nm, "url": ""} for nm in
+                        re.findall(r'fileDownLoad\([^)]*\)[^>]*>([^<]+)</a>', d)][:5]
+                dm = re.search(r"<th scope=\"row\">등록일</th>\s*<td>\s*(20\d{2}/\d{2}/\d{2})", d)
+                if dm:
+                    it["posted"] = smart_date(dm.group(1)) or it["posted"]
+            time.sleep(0.25)
+        rec = _new_rec("bizlink", "비즈니스지원단", "공지", "중소벤처기업부 비즈니스지원단",
+                       it["title"], f"https://www.smes.go.kr/bizlink/board/noticeView.do?notiSeq={it['nid']}",
+                       rid=f"bizlink:{it['nid']}", posted=it["posted"], contact=it["writer"],
+                       attachments=atts)
+        if add_notice(notices, educations, rec, body):
+            added += 1
+    return added
+
+
+# --- KIBO 기술보증기금 -------------------------------------------------------
+def collect_kibo(notices, educations, fast: bool, pages: int = 2, detail_limit: int = 12) -> int:
+    log("  · KIBO 공지 …")
+    items = []
+    for pg in range(1, pages + 1):
+        url = "https://www.kibo.or.kr/main/board/boardType01.do?mode=list" + (f"&article.offset={(pg-1)*10}&articleLimit=10" if pg > 1 else "")
+        h = http_get(url, cache_key=f"kibo_{pg}")
+        if not h:
+            break
+        for chunk in re.split(r"<tr[^>]*>", h):
+            m = re.search(r'<a href="\?mode=view&amp;articleNo=(\d+)[^"]*" title="([^"]*?)(?: 자세히 보기)?"', chunk)
+            if not m:
+                continue
+            dm = re.search(r'<span class="b-date">\s*([\d\-]+)\s*</span>', chunk)
+            items.append({"aid": m.group(1), "title": strip_tags(m.group(2)),
+                          "posted": smart_date(dm.group(1)) if dm else None})
+        time.sleep(0.25)
+    # 중복 제거
+    seen, uniq = set(), []
+    for it in items:
+        if it["aid"] in seen:
+            continue
+        seen.add(it["aid"])
+        uniq.append(it)
+    items = uniq
+    log(f"      공지 {len(items)}건")
+    targets = {it["aid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+    added = 0
+    for it in items:
+        body, atts = "", []
+        if it["aid"] in targets and not over_budget():
+            d = http_get(f"https://www.kibo.or.kr/main/board/boardType01.do?mode=view&articleNo={it['aid']}",
+                         cache_key=f"kibo_view_{it['aid']}")
+            if d:
+                body = region_text(d, ['<div class="fr-view">'], ['<div class="b-pager-box"'])
+                atts = [{"name": strip_tags(nm).strip(), "url": ""} for nm in
+                        re.findall(r'class="file-down-btn[^"]*"[^>]*>\s*([^<]+?)\s*</a>', d, re.S)][:6]
+            time.sleep(0.25)
+        rec = _new_rec("kibo", "KIBO", "공지", "기술보증기금", it["title"],
+                       f"https://www.kibo.or.kr/main/board/boardType01.do?mode=view&articleNo={it['aid']}",
+                       rid=f"kibo:{it['aid']}", posted=it["posted"], attachments=atts)
+        if add_notice(notices, educations, rec, body):
+            added += 1
+    return added
+
+
+# --- KODMA 한국중소벤처기업유통원 ----------------------------------------------
+KODMA_BOARDS = [("bbs", "2409240028", "공지"), ("bid", "2409240030", "입찰")]
+
+
+def collect_kodma(notices, educations, fast: bool, detail_limit: int = 10) -> int:
+    log("  · KODMA 공지·입찰 …")
+    added = 0
+    for path, key, label in KODMA_BOARDS:
+        h = http_get(f"https://www.kodma.or.kr/{path}/list.do?key={key}", cache_key=f"kodma_{path}")
+        if not h:
+            continue
+        items, seen = [], set()
+        for chunk in re.split(r'<div class="list-row">', h)[1:]:
+            m = re.search(r"goView\('(\d+)'\)\">(.*?)</a>", chunk, re.S)
+            if not m:
+                continue
+            sid, title = m.group(1), strip_tags(m.group(2))
+            if not title or sid in seen:
+                continue
+            seen.add(sid)
+            dm = re.search(r'<div class="date">\s*([\d\-\.]+)\s*</div>', chunk)
+            prog = "마감" if 'class="end"' in chunk else ""
+            items.append({"sid": sid, "title": title,
+                          "posted": smart_date(dm.group(1)) if dm else None, "prog": prog})
+        log(f"      {label} {len(items)}건")
+        targets = {it["sid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body, atts, end = "", [], None
+            if it["sid"] in targets and not over_budget():
+                d = http_get(f"https://www.kodma.or.kr/{path}/view.do?key={key}&pstSn={it['sid']}",
+                             cache_key=f"kodma_view_{path}_{it['sid']}")
+                if d:
+                    body = region_text(d, ['<div class="view-cont">'],
+                                       ['<div class="view-file"', "<div class=\"board-paging", "<div class=\"cmt"])
+                    tm = re.search(r'<p class="tit">(.*?)</p>', d, re.S)
+                    if tm:
+                        it["title"] = strip_tags(tm.group(1)) or it["title"]
+                    pm = re.search(r"(?:모집|접수|신청|공고)\s*기간\s*[:：]?\s*([^\n]{0,60})", body)
+                    if pm:
+                        ds = re.findall(r"(?:20)?\d{2}\.\s*\d{1,2}\.\s*\d{1,2}", pm.group(1))
+                time.sleep(0.25)
+            rec = _new_rec("kodma", "KODMA", label, "한국중소벤처기업유통원", it["title"],
+                           f"https://www.kodma.or.kr/{path}/view.do?key={key}&pstSn={it['sid']}",
+                           rid=f"kodma:{path}:{it['sid']}", posted=it["posted"], end=end, attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- 대·중소기업·농어업협력재단 -------------------------------------------------
+def collect_winwin(notices, educations, fast: bool, detail_limit: int = 10) -> int:
+    log("  · 대·중소기업·농어업협력재단 사업공고 …")
+    h = http_get("https://www.win-win.or.kr/kr/board/notice_enter/boardList.do", cache_key="winwin_list")
+    if not h:
+        return 0
+    items, seen = [], set()
+    for chunk in re.split(r"<li onclick=\"location.href='", h)[1:]:
+        m = re.match(r"([^']*bbsIdx=(\d+)[^']*)'", chunk)
+        if not m:
+            continue
+        href, bid = m.group(1), m.group(2)
+        if bid in seen:
+            continue
+        body_chunk = chunk.split("</li>", 1)[0]
+        tm = re.search(r'class="w03 b_tit">.*?<a[^>]*>(.*?)</a>', body_chunk, re.S)
+        if not tm:
+            continue
+        title = strip_tags(tm.group(1))
+        if not title:
+            continue
+        seen.add(bid)
+        pm = re.search(r'class="w04_date">\s*([^<]*)\s*</p>', body_chunk)
+        per = strip_tags(pm.group(1)) if pm else ""
+        ds = re.findall(r"\d{2}\.\d{1,2}\.\d{1,2}", per)
+        start = end = None
+        if len(ds) >= 2:
+            start = smart_date("20" + ds[0])
+            end = smart_date("20" + ds[-1])
+        state = ""
+        sm = re.search(r'class="busi_cate\d+">([^<]+)</span>', body_chunk)
+        if sm:
+            state = strip_tags(sm.group(1))
+        items.append({"bid": bid, "title": title, "href": "/kr/board/notice_enter/" + href.split("/kr/board/notice_enter/")[-1],
+                      "start": start, "end": end, "state": state, "per": per})
+    log(f"      사업공고 {len(items)}건")
+    targets = {it["bid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+    added = 0
+    for it in items:
+        body, atts = "", []
+        if it["bid"] in targets and not over_budget():
+            d = http_get("https://www.win-win.or.kr" + it["href"], cache_key=f"winwin_view_{it['bid']}")
+            if d:
+                body = region_text(d, ['<div class="cont_bbs"'], ['<div class="board_bottom', "다음글", "<div class=\"reply"])
+                atts = [{"name": strip_tags(nm).strip(),
+                         "url": urljoin("https://www.win-win.or.kr", html.unescape(u))}
+                        for u, nm in re.findall(r'<a href="(/fileDownload\.do[^"]+)"[^>]*>([^<]+)</a>', d)][:5]
+            time.sleep(0.25)
+        rec = _new_rec("winwin", "협력재단", "사업공고", "대·중소기업·농어업협력재단", it["title"],
+                       "https://www.win-win.or.kr" + it["href"], rid=f"winwin:{it['bid']}",
+                       start=it["start"], end=it["end"], deadline_text=it["per"],
+                       attachments=atts, statusText=it["state"])
+        if add_notice(notices, educations, rec, body):
+            added += 1
+    return added
+
+
+# --- 연구개발특구진흥재단(INNOPOLIS) -------------------------------------------
+def collect_innopolis(notices, educations, fast: bool, detail_limit: int = 12) -> int:
+    log("  · 연구개발특구진흥재단 사업공고 …")
+    h = http_get("https://www.innopolis.or.kr/newBusiness?menuId=MENU01028", cache_key="innopolis_list")
+    if not h:
+        return 0
+    items, seen = [], set()
+    for m in re.finditer(
+            r'<a href="(/board/view\?menuId=MENU00319[^"]*linkId=(\d+))">\s*<div class="business-city-contents">(.*?)</div>\s*</a>',
+            h, re.S):
+        href, lid, inner = m.groups()
+        if lid in seen:
+            continue
+        tm = re.search(r'class="title">(.*?)</strong>', inner, re.S)
+        if not tm:
+            continue
+        title = strip_tags(tm.group(1))
+        dm = re.search(r'class="date">([^<]*)</span>', inner)
+        sm = re.search(r'class="state[^"]*">([^<]*)</span>', inner)
+        per = strip_tags(dm.group(1)) if dm else ""
+        ds = re.findall(r"20\d{2}-\d{2}-\d{2}", per)
+        seen.add(lid)
+        items.append({"lid": lid, "title": title, "href": html.unescape(href), "per": per,
+                      "start": smart_date(ds[0]) if ds else None,
+                      "end": smart_date(ds[-1]) if len(ds) > 1 else None,
+                      "state": strip_tags(sm.group(1)) if sm else ""})
+    log(f"      사업공고 {len(items)}건")
+    targets = {it["lid"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+    added = 0
+    for it in items:
+        body, atts = "", []
+        if it["lid"] in targets and not over_budget():
+            d = http_get(urljoin("https://www.innopolis.or.kr", it["href"]),
+                         cache_key=f"inno_view_{it['lid']}")
+            if d:
+                body = region_text(d, ['<article class="board-view"'], ['<div class="prev-next"', "<div class=\"btn-wrap"])
+                atts = [{"name": nm.strip(), "url": ""} for nm in
+                        re.findall(r'>([^<>]{4,120}\.(?:hwp|hwpx|pdf|zip))\s*\(', d)][:5]
+            time.sleep(0.25)
+        rec = _new_rec("innopolis", "특구진흥재단", "사업공고", "연구개발특구진흥재단", it["title"],
+                       urljoin("https://www.innopolis.or.kr", it["href"]), rid=f"innopolis:{it['lid']}",
+                       start=it["start"], end=it["end"], deadline_text=it["per"],
+                       attachments=atts, statusText=it["state"])
+        if add_notice(notices, educations, rec, body):
+            added += 1
+    return added
+
+
+# ----------------------------------------------------------------------------
 # 마무리: D-day, 정렬, 통계, 출력
 # ----------------------------------------------------------------------------
+STALE_CUTOFF = "2026-07-01"          # 2026년 상반기 이전 공고
+ONGOING_RE = re.compile(r"(상시|수시|연중|예산\s*소진|예산소진|차수별|선착순|모집\s*완료)")
+
+
+def is_stale_notice(n: Dict[str, Any]) -> bool:
+    """제목에 [마감] 표시가 있거나, 마감일 미파싱 + 오래된 공고 → 마감 처리.
+
+    KISA '각 분야별 제안서 평가위원 모집'(상시) 같은 실제 상시 모집은
+    deadlineText 에 '상시'가 있어 예외로 남긴다.
+    """
+    title = n.get("title") or ""
+    if re.search(r"[\[\(（]\s*(?:접수\s*)?마감\s*[\]\)）]", title):
+        return True
+    if ONGOING_RE.search(n.get("deadlineText") or "") or ONGOING_RE.search(title):
+        return False
+    if not n.get("applyEnd"):
+        posted = n.get("postedAt")
+        if posted and posted < STALE_CUTOFF:
+            return True
+    return False
+
+
 def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) -> Dict[str, Any]:
     # 교육 마감 여부 표시
     for e in educations:
@@ -1312,8 +2128,10 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
     for n in notices:
         d = dday(n.get("applyEnd"))
         n["dday"] = d
-        n["closed"] = bool(d is not None and d < 0)
-        if d is None:
+        n["closed"] = bool(d is not None and d < 0) or is_stale_notice(n)
+        if n["closed"]:
+            n["ddayLabel"] = "마감"
+        elif d is None:
             n["ddayLabel"] = "상시" if not n.get("deadlineText") else shorten(n["deadlineText"], 12)
         elif d < 0:
             n["ddayLabel"] = "마감"
@@ -1351,9 +2169,14 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
         "bySource": {},
         "ax": sum(1 for n in notices if n.get("axTags")),
         "d7": sum(1 for n in notices if n.get("dday") is not None and 0 <= n["dday"] <= 7),
-        "expert": sum(1 for n in notices if "전문가모집" in n.get("nature", [])),
-        "expertSafe": sum(1 for n in notices if "전문가모집" in n.get("nature", [])
+        "expert": sum(1 for n in notices if NATURE_EXPERT in n.get("nature", [])),
+        "expertSafe": sum(1 for n in notices if NATURE_EXPERT in n.get("nature", [])
                           and not n.get("employmentRisk")),
+        "expertQualified": sum(1 for n in notices if n.get("expertQualified")),
+        "corp": sum(1 for n in notices if NATURE_CORP in n.get("nature", [])),
+        "corpOpen": sum(1 for n in notices if NATURE_CORP in n.get("nature", [])
+                        and not n.get("closed")),
+        "closed": sum(1 for n in notices if n.get("closed")),
         "employmentRisk": sum(1 for n in notices if n.get("employmentRisk")),
         "withEducation": sum(1 for n in notices if n.get("educationIds")),
         "withEligibility": sum(1 for n in notices if n.get("eligibility")),
@@ -1376,6 +2199,26 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
              "note": "비로그인 JSON API(/api/pbanc/sbiz24PbancList)"},
             {"name": "기업마당", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200View.do",
              "note": "전체 목록 엑셀 + 상세 HTML + 첨부(HWPX/PDF) 본문"},
+            {"name": "NIPA 정보통신산업진흥원", "url": "https://www.nipa.kr/home/2-2",
+             "note": "사업공고·입찰·공지 게시판(신청기간·D-day 필드)"},
+            {"name": "NIA 한국지능정보사회진흥원", "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=99835",
+             "note": "공지·입찰 게시판, 상세 본문에서 신청기간 추출"},
+            {"name": "KISA 한국인터넷진흥원", "url": "https://www.kisa.or.kr/401",
+             "note": "공지·입찰 게시판(상단 고정 '제안서 평가위원 모집' 상시 공지 포함)"},
+            {"name": "KDATA 한국데이터산업진흥원", "url": "https://www.kdata.or.kr/kr/board/notice_01/boardList.do",
+             "note": "공지·새소식 게시판(입찰·사전규격 위주)"},
+            {"name": "TIPA 중소기업기술정보진흥원", "url": "https://www.tipa.or.kr/s040101",
+             "note": "공지·입찰구매정보, 입찰 마감일은 첨부 공고서 PDF에서 추출"},
+            {"name": "비즈니스지원단(bizlink)", "url": "https://www.smes.go.kr/bizlink/board/noticeList.do",
+             "note": "공지사항 + '상담위원·전문가·컨설팅' 제목 검색"},
+            {"name": "KIBO 기술보증기금", "url": "https://www.kibo.or.kr/main/board/boardType01.do",
+             "note": "공지사항 게시판(고문변호사·심사단 등 개인 모집)"},
+            {"name": "KODMA 한국중소벤처기업유통원", "url": "https://www.kodma.or.kr/bbs/list.do?key=2409240028",
+             "note": "공지·입찰 게시판"},
+            {"name": "대·중소기업·농어업협력재단", "url": "https://www.win-win.or.kr/kr/board/notice_enter/boardList.do",
+             "note": "사업공고(접수중·상시모집·기간 필드)"},
+            {"name": "연구개발특구진흥재단(INNOPOLIS)", "url": "https://www.innopolis.or.kr/newBusiness?menuId=MENU01028",
+             "note": "사업공고(진행중·마감·기간 필드, 수행기관 모집 포함)"},
         ],
         "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. "
                    "요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다.",
@@ -1430,6 +2273,9 @@ def main() -> None:
     ap.add_argument("--biz-detail", type=int, default=90, help="기업마당 상세 수집 건수")
     ap.add_argument("--ks-detail", type=int, default=400, help="K-Startup 상세 수집 건수")
     ap.add_argument("--kmtca-pages", type=int, default=5, help="지도사회 게시판 최대 페이지")
+    ap.add_argument("--sanha-pages", type=int, default=2, help="산하기관 게시판 페이지 수")
+    ap.add_argument("--sanha-detail", type=int, default=14, help="산하기관 상세 수집 건수(기관당)")
+    ap.add_argument("--no-sanha", action="store_true", help="산하기관 수집 생략")
     args = ap.parse_args()
     REFRESH = args.refresh
     VERBOSE = not args.quiet
@@ -1438,6 +2284,28 @@ def main() -> None:
     educations: List[Dict[str, Any]] = []
 
     log(f"■ 수집 시작 {datetime.now():%Y-%m-%d %H:%M:%S}  (fast={args.fast})")
+
+    if not args.no_sanha:
+        sanha = [
+            ("NIPA", lambda: collect_nipa(notices, educations, args.fast, args.sanha_pages + 1, args.sanha_detail)),
+            ("NIA", lambda: collect_nia(notices, educations, args.fast, args.sanha_pages, args.sanha_detail)),
+            ("KISA", lambda: collect_kisa(notices, educations, args.fast, args.sanha_pages, args.sanha_detail)),
+            ("KDATA", lambda: collect_kdata(notices, educations, args.fast, args.sanha_pages, args.sanha_detail)),
+            ("TIPA", lambda: collect_tipa(notices, educations, args.fast, args.sanha_pages, args.sanha_detail)),
+            ("bizlink", lambda: collect_bizlink(notices, educations, args.fast, args.sanha_detail)),
+            ("KIBO", lambda: collect_kibo(notices, educations, args.fast, args.sanha_pages, args.sanha_detail)),
+            ("KODMA", lambda: collect_kodma(notices, educations, args.fast, args.sanha_detail)),
+            ("협력재단", lambda: collect_winwin(notices, educations, args.fast, args.sanha_detail)),
+            ("특구진흥재단", lambda: collect_innopolis(notices, educations, args.fast, args.sanha_detail)),
+        ]
+        for name, fn in sanha:
+            if over_budget():
+                log(f"    … 시간 예산 도달 — {name} 부터는 다음 실행에서")
+                break
+            try:
+                log(f"    → {name} {fn()}건")
+            except Exception as e:
+                log(f"! {name} 실패: {e}")
 
     try:
         c = collect_kmtca(notices, educations, args.fast, args.kmtca_pages)
@@ -1470,7 +2338,7 @@ def main() -> None:
     log("■ 수집 완료")
     log(f"   전체 {s['total']}건 | 출처별 {s['bySource']}")
     log(f"   AX {s['ax']} · D-7 {s['d7']} · 전문가모집 {s['expert']}(재직자가능 {s['expertSafe']}) "
-        f"· 겸업리스크 {s['employmentRisk']} · 교육 {s['educations']}")
+        f"· 수행기관·법인 {s['corp']}(진행 {s['corpOpen']}) · 겸업리스크 {s['employmentRisk']} · 교육 {s['educations']}")
     log(f"   4대정보: 자격요건 {s['withEligibility']}건 · 제출서류 {s['withDocuments']}건")
 
 

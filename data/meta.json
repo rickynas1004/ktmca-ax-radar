@@ -1,24 +1,38 @@
 {
-  "collectedAt": "2026-11-27T13:00:50+09:00",
-  "today": "2026-11-27",
+  "collectedAt": "2026-11-28T09:07:45+09:00",
+  "today": "2026-11-28",
   "stats": {
-    "total": 2177,
+    "total": 2512,
     "bySource": {
       "기업마당": 1317,
       "K-Startup": 182,
+      "협력재단": 21,
       "소상공인24": 530,
+      "NIPA": 94,
       "한국경영기술지도사회": 120,
-      "소상공인24(지자체)": 28
+      "KISA": 41,
+      "TIPA": 20,
+      "NIA": 40,
+      "특구진흥재단": 8,
+      "KDATA": 40,
+      "소상공인24(지자체)": 28,
+      "비즈니스지원단": 31,
+      "KODMA": 20,
+      "KIBO": 20
     },
-    "ax": 207,
-    "d7": 376,
-    "expert": 68,
-    "expertSafe": 61,
-    "employmentRisk": 26,
-    "withEducation": 281,
-    "withEligibility": 385,
-    "withDocuments": 185,
-    "educations": 165
+    "ax": 316,
+    "d7": 329,
+    "expert": 86,
+    "expertSafe": 86,
+    "expertQualified": 26,
+    "corp": 185,
+    "corpOpen": 79,
+    "closed": 712,
+    "employmentRisk": 12,
+    "withEducation": 381,
+    "withEligibility": 461,
+    "withDocuments": 201,
+    "educations": 174
   },
   "sources": [
     {
@@ -40,6 +54,56 @@
       "name": "기업마당",
       "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200View.do",
       "note": "전체 목록 엑셀 + 상세 HTML + 첨부(HWPX/PDF) 본문"
+    },
+    {
+      "name": "NIPA 정보통신산업진흥원",
+      "url": "https://www.nipa.kr/home/2-2",
+      "note": "사업공고·입찰·공지 게시판(신청기간·D-day 필드)"
+    },
+    {
+      "name": "NIA 한국지능정보사회진흥원",
+      "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=99835",
+      "note": "공지·입찰 게시판, 상세 본문에서 신청기간 추출"
+    },
+    {
+      "name": "KISA 한국인터넷진흥원",
+      "url": "https://www.kisa.or.kr/401",
+      "note": "공지·입찰 게시판(상단 고정 '제안서 평가위원 모집' 상시 공지 포함)"
+    },
+    {
+      "name": "KDATA 한국데이터산업진흥원",
+      "url": "https://www.kdata.or.kr/kr/board/notice_01/boardList.do",
+      "note": "공지·새소식 게시판(입찰·사전규격 위주)"
+    },
+    {
+      "name": "TIPA 중소기업기술정보진흥원",
+      "url": "https://www.tipa.or.kr/s040101",
+      "note": "공지·입찰구매정보, 입찰 마감일은 첨부 공고서 PDF에서 추출"
+    },
+    {
+      "name": "비즈니스지원단(bizlink)",
+      "url": "https://www.smes.go.kr/bizlink/board/noticeList.do",
+      "note": "공지사항 + '상담위원·전문가·컨설팅' 제목 검색"
+    },
+    {
+      "name": "KIBO 기술보증기금",
+      "url": "https://www.kibo.or.kr/main/board/boardType01.do",
+      "note": "공지사항 게시판(고문변호사·심사단 등 개인 모집)"
+    },
+    {
+      "name": "KODMA 한국중소벤처기업유통원",
+      "url": "https://www.kodma.or.kr/bbs/list.do?key=2409240028",
+      "note": "공지·입찰 게시판"
+    },
+    {
+      "name": "대·중소기업·농어업협력재단",
+      "url": "https://www.win-win.or.kr/kr/board/notice_enter/boardList.do",
+      "note": "사업공고(접수중·상시모집·기간 필드)"
+    },
+    {
+      "name": "연구개발특구진흥재단(INNOPOLIS)",
+      "url": "https://www.innopolis.or.kr/newBusiness?menuId=MENU01028",
+      "note": "사업공고(진행중·마감·기간 필드, 수행기관 모집 포함)"
     }
   ],
   "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. 요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다."

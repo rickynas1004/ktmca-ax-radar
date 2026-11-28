@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>경영지도사 · AX 공고 레이더</title>
-<meta name="description" content="경영지도사·AX 전문가를 위한 사업공고 레이더 — 전문가 모집, 기업지원, AX·DX 공고를 4대 핵심정보와 함께." />
+<meta name="description" content="경영지도사·AX 전문가를 위한 사업공고 레이더 — 산하기관(NIPA·NIA·KISA·TIPA·KIBO 등) 전문가 풀·수행기관 공고를 4대 핵심정보와 함께." />
 <meta name="theme-color" content="#0b2545" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -68,7 +68,9 @@
   .stat[data-tone="teal"] .v{color:var(--teal)} .stat[data-tone="amber"] .v{color:var(--amber)}
   .stat[data-tone="blue"] .v{color:var(--blue)} .stat[data-tone="violet"] .v{color:var(--violet)}
   .stat[data-tone="green"] .v{color:var(--green)} .stat[data-tone="red"] .v{color:var(--red)}
-  @media(min-width:760px){.dash{grid-template-columns:repeat(6,1fr);gap:12px}}
+  .stat[data-tone="indigo"] .v{color:#4338ca}
+  @media(min-width:760px){.dash{grid-template-columns:repeat(4,1fr);gap:12px}}
+  @media(min-width:1100px){.dash{grid-template-columns:repeat(8,1fr);gap:10px}}
 
   /* ---------- tabs ---------- */
   .tabs{display:flex;gap:4px;background:#e9eef6;border-radius:12px;padding:4px;margin:6px 0 14px;position:sticky;top:0;z-index:20}
@@ -116,6 +118,7 @@
   .tag{font-size:10.5px;font-weight:700;border-radius:6px;padding:3px 6px;background:#f1f5f9;color:var(--ink-2);white-space:nowrap}
   .tag.ax{background:var(--violet-soft);color:var(--violet)}
   .tag.expert{background:var(--teal-soft);color:#0f766e}
+  .tag.corp{background:#e0e7ff;color:#3730a3}
   .tag.support{background:var(--blue-soft);color:var(--blue)}
   .tag.edu{background:var(--green-soft);color:var(--green)}
   .tag.risk{background:var(--amber-soft);color:var(--amber)}
@@ -262,7 +265,8 @@
   <section id="panel-notices">
     <div class="filterbar">
       <button class="chip on" data-filter="all">전체</button>
-      <button class="chip" data-filter="expert">전문가 모집</button>
+      <button class="chip" data-filter="expert">전문가 풀</button>
+      <button class="chip" data-filter="corp">수행기관·법인</button>
       <button class="chip" data-filter="ax">AX·DX</button>
       <button class="chip" data-filter="support">기업지원</button>
       <button class="chip" data-filter="edu">교육</button>
@@ -304,6 +308,7 @@
 
   <footer>
     <div>공공데이터 출처: 기업마당(중소벤처기업부) · K-Startup(창업진흥원) · 소상공인24(소상공인시장진흥공단) · 한국경영기술지도사회</div>
+    <div>산하기관 게시판: NIPA · NIA · KISA · KDATA · TIPA · 비즈니스지원단 · KIBO · KODMA · 대·중소기업·농어업협력재단 · 연구개발특구진흥재단</div>
     <div>공공저작물 출처표시 · 각 공고의 원문 링크를 함께 제공하며, 요약·태그는 자동 분류입니다. 최종 판단은 원문 확인이 필요합니다.</div>
   </footer>
 </main>
@@ -404,6 +409,8 @@ function renderDash(){
   const cnt = {
     all: open.length,
     d7: open.filter(n => n.dday != null && n.dday >= 0 && n.dday <= 7).length,
+    expert: open.filter(n => (n.nature||[]).includes('전문가모집')).length,
+    corp: open.filter(n => (n.nature||[]).includes('수행기관·법인참여')).length,
     expertSafe: open.filter(n => (n.nature||[]).includes('전문가모집') && !n.employmentRisk).length,
     ax: open.filter(n => (n.axTags||[]).length).length,
     eduMatch: open.filter(n => (n.educationIds||[]).length).length,
@@ -412,9 +419,11 @@ function renderDash(){
   const items = [
     {k:'진행 공고', v:cnt.all, tone:'', act:'all'},
     {k:'D-7 마감', v:cnt.d7, tone:'amber', act:'d7'},
-    {k:'재직자 가능', v:cnt.expertSafe, tone:'teal', act:'expertSafe'},
+    {k:'전문가 풀', v:cnt.expert, tone:'teal', act:'expert'},
+    {k:'수행기관·법인', v:cnt.corp, tone:'indigo', act:'corp'},
     {k:'AX·DX', v:cnt.ax, tone:'violet', act:'ax'},
-    {k:'교육 매칭', v:cnt.eduMatch, tone:'green', act:'eduMatch'},
+    {k:'재직자 가능', v:cnt.expertSafe, tone:'green', act:'expertSafe'},
+    {k:'교육 매칭', v:cnt.eduMatch, tone:'blue', act:'eduMatch'},
     {k:'겸업 리스크', v:cnt.risk, tone:'red', act:'risk'}
   ];
   $('#dash').innerHTML = items.map(i => `
@@ -433,7 +442,8 @@ function applyStat(act){
   if(act === 'd7'){ state.filter='all'; state.sort='deadline'; $('#sort').value='deadline'; state.dashFilter='d7'; }
   else { state.dashFilter = act === 'risk' ? 'risk' : null; }
   if(act === 'expertSafe'){ state.filter='expert'; state.noRisk = true; $('#noRisk').checked = true; }
-  if(act === 'expert'){ state.filter='expert'; }
+  if(act === 'expert'){ state.filter='expert'; state.noRisk=false; }
+  if(act === 'corp'){ state.filter='corp'; state.noRisk=false; }
   if(act === 'ax'){ state.filter='ax'; }
   if(act === 'eduMatch'){ state.filter='all'; state.dashFilter='eduMatch'; }
   if(act === 'risk'){ state.filter='all'; state.noRisk = false; $('#noRisk').checked = false; }
@@ -458,6 +468,7 @@ function filtered(){
     if(!state.showClosed && n.closed) return false;
     if(state.noRisk && n.employmentRisk) return false;
     if(state.filter === 'expert' && !(n.nature||[]).includes('전문가모집')) return false;
+    if(state.filter === 'corp' && !(n.nature||[]).includes('수행기관·법인참여')) return false;
     if(state.filter === 'ax' && !(n.axTags||[]).length) return false;
     if(state.filter === 'support' && !(n.nature||[]).includes('기업지원')) return false;
     if(state.filter === 'edu' && !(n.nature||[]).includes('교육') && !(n.educationIds||[]).length) return false;
@@ -492,7 +503,8 @@ function ddayClass(n){
 
 function cardHTML(n){
   const tags = [];
-  if((n.nature||[]).includes('전문가모집')) tags.push('<span class="tag expert"><i class="dot"></i>전문가 모집</span>');
+  if((n.nature||[]).includes('전문가모집')) tags.push('<span class="tag expert"><i class="dot"></i>전문가 풀</span>');
+  if((n.nature||[]).includes('수행기관·법인참여')) tags.push('<span class="tag corp">수행기관·법인</span>');
   (n.axTags||[]).slice(0,3).forEach(t => tags.push(`<span class="tag ax">${esc(t)}</span>`));
   if((n.nature||[]).includes('기업지원')) tags.push('<span class="tag support">기업지원</span>');
   if((n.nature||[]).includes('교육')) tags.push('<span class="tag edu">교육</span>');
@@ -567,9 +579,15 @@ function openDetail(id){
     ${n.postedAt?` · 등록 ${esc(n.postedAt)}`:''}`;
 
   const pills = [];
-  nat.forEach(x => pills.push(`<span class="tag ${x==='전문가모집'?'expert':x==='기업지원'?'support':x==='교육'?'edu':'gray'}">${esc(x)}</span>`));
+  nat.forEach(x => {
+    const cls = x==='전문가모집'?'expert':x==='수행기관·법인참여'?'corp':x==='기업지원'?'support':x==='교육'?'edu':'gray';
+    const label = x==='전문가모집'?'전문가 풀':x;
+    pills.push(`<span class="tag ${cls}">${esc(label)}</span>`);
+  });
   (n.axTags||[]).forEach(t => pills.push(`<span class="tag ax">${esc(t)}</span>`));
   emp.forEach(x => pills.push(`<span class="tag ${x.startsWith('재직자')?'ok':'risk'}">${esc(x)}</span>`));
+  if(['내가 지원 검토','법인·기관 참여 검토','자격요건 확인'].includes(n.fit))
+    pills.push(`<span class="tag ok">${esc(n.fit)}</span>`);
   if(n.ddlnDayCnt != null) pills.push(`<span class="tag gray">접수 D-${esc(n.ddlnDayCnt)}</span>`);
 
   const fs = n.fieldsStatus || {};

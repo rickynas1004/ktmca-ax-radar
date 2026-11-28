@@ -57,16 +57,29 @@ async def main():
         await page.fill("#q", "")
         await page.wait_for_timeout(300)
 
-        # 필터: 전문가 모집
+        # 필터: 전문가 풀
         await page.click('.chip[data-filter="expert"]')
         await page.wait_for_timeout(400)
         n_expert = await page.eval_on_selector_all(".card", "els => els.length")
-        results.append(f"전문가 모집 필터 → {n_expert}건")
+        expert_titles = await page.eval_on_selector_all(".card h3", "els => els.map(e => e.textContent)")
+        has_kised = any("예비위원단" in t for t in expert_titles)
+        results.append(f"전문가 풀 필터 → {n_expert}건 · 창진원 예비위원단 {'확인' if has_kised else '없음'}")
         await page.screenshot(path=os.path.join(BASE, "preview-expert.png"))
 
-        # 상세 열기 + 체크리스트 (제출서류가 추출된 공고를 찾아서)
+        # 필터: 수행기관·법인
+        await page.click('.chip[data-filter="corp"]')
+        await page.wait_for_timeout(400)
+        n_corp = await page.eval_on_selector_all(".card", "els => els.length")
+        corp_titles = await page.eval_on_selector_all(".card h3", "els => els.map(e => e.textContent)")
+        has_nipa = any("종합관리센터 운영기관" in t for t in corp_titles)
+        has_copyright = any("수행기관 모집" in t for t in corp_titles)
+        results.append(f"수행기관·법인 필터 → {n_corp}건 · NIPA 운영기관 {'확인' if has_nipa else '없음'}"
+                       f" · 저작권보호원 수행기관 {'확인' if has_copyright else '없음'}")
+        await page.screenshot(path=os.path.join(BASE, "preview-corp.png"))
+
+        # 상세 열기 + 체크리스트 (제출서류가 추출된 공고 — 창진원 예비위원단)
         await page.click('.chip[data-filter="all"]')
-        await page.fill("#q", "KIMES")
+        await page.fill("#q", "예비위원단")
         await page.wait_for_timeout(400)
         opened = False
         for i in range(8):
@@ -96,7 +109,7 @@ async def main():
             await page.wait_for_timeout(200)
             await page.reload(wait_until="load")
             await page.wait_for_selector(".card", timeout=15000)
-            await page.fill("#q", "KIMES")
+            await page.fill("#q", "예비위원단")
             await page.wait_for_timeout(400)
             await page.click(".card")
             await page.wait_for_selector(".sheet.on", timeout=5000)
@@ -139,7 +152,7 @@ async def main():
         await mp.wait_for_timeout(600)
         await mp.screenshot(path=os.path.join(BASE, "preview-mobile.png"))
         # 상세는 4대 정보가 채워진 공고로 (모바일 화면 확인)
-        await mp.fill("#q", "KIMES")
+        await mp.fill("#q", "예비위원단")
         await mp.wait_for_timeout(500)
         await mp.locator(".card h3").first.tap()
         await mp.wait_for_selector(".sheet.on", timeout=5000)
@@ -168,6 +181,11 @@ async def main():
     # ---------- 미리보기 합성 ----------
     try:
         from PIL import Image, ImageDraw
+        try:
+            _meta = json.load(open(os.path.join(BASE, "data", "meta.json"), encoding="utf-8"))
+            total_n = _meta.get("stats", {}).get("total", 0)
+        except Exception:
+            total_n = 0
         desk = Image.open(os.path.join(BASE, "preview-desktop.png")).convert("RGB")
         mob = Image.open(os.path.join(BASE, "preview-mobile.png")).convert("RGB")
         mobd = Image.open(os.path.join(BASE, "preview-mobile-detail.png")).convert("RGB")
@@ -182,7 +200,7 @@ async def main():
         d = ImageDraw.Draw(canvas)
         d.text((pad, 10), "KMTCA Radar  |  desktop 1440px  /  Galaxy Z Fold6 390px  /  notice detail",
                fill=(15, 23, 42))
-        d.text((pad, 24), "2,177 real notices - K-Startup / SBiz24 / Bizinfo / KMTCA", fill=(100, 116, 139))
+        d.text((pad, 24), f"{total_n:,} real notices - Bizinfo / K-Startup / SBiz24 / KMTCA / NIPA·NIA·KISA·TIPA·KIBO ...", fill=(100, 116, 139))
         x = pad
         for im, label in ((desk, "desktop"), (mob, "mobile"), (mobd, "detail")):
             canvas.paste(im, (x, pad + 44))

@@ -573,3 +573,42 @@ cd apps/kmtca-radar
 RADAR_UPLOAD_SECRET=<UPLOAD_SECRET> python3 collect.py --no-data-js \
   --upload-url https://kmtca-radar-api.rickynas7.workers.dev/api/admin/notices
 ```
+
+---
+
+## 2026-11-28 (5차) — Cloudflare Pages 임시 배포 (GitHub 정지 대응) · CORS 오리진 추가
+
+### 1) 왜
+GitHub 계정(@rickynas1004) 정지로 `rickynas1004.github.io` 접속이 막힌 상태라, 그동안 앱을 열 수 있는 **임시 웹 주소**가 필요했다.
+GitHub 해제 전까지 Cloudflare Pages(무료)에 정적 파일만 올려 운영한다.
+
+### 2) 배포 정보
+| 항목 | 내용 |
+|---|---|
+| Pages 프로젝트 | `ktmc-info-radar` (Direct Upload, Git 연동 없음) |
+| 운영 주소 | https://ktmc-info-radar.pages.dev |
+| API | 기존 Worker `https://kmtca-radar-api.rickynas7.workers.dev` 그대로 (`config.js` 변경 없음) |
+| 올린 파일 | `index.html`, `config.js`, `manifest.json`, `sw.js`, `icon-192.png`, `icon-512.png`, `404.html` |
+| 올리지 않은 것 | `data.js`, `data/`, `worker/`, `collect.py`, `verify.py`, `DEV_LOG.md`, 미리보기 `preview*.png` |
+
+- 배포는 Node/npm 이 없는 환경이라 **Cloudflare REST API** 로 처리했다.
+  `GET …/pages/projects/{project}/upload-token` → `POST /pages/assets/check-missing` →
+  `POST /pages/assets/upload`(JSON·base64) → `POST /pages/assets/upsert-hashes` →
+  `POST …/pages/projects/{project}/deployments`(`manifest` multipart).
+- `404.html` 을 추가해 없는 경로가 `200 + index.html` 로 대체되지 않고 404 로 떨어지게 했다.
+  (`/data.js`, `/data/notices.json` → **404**, 공개 사본 차단 유지)
+
+### 3) Worker CORS
+- `wrangler.toml` 에 `ALLOWED_ORIGINS = "https://rickynas1004.github.io,https://ktmc-info-radar.pages.dev"` 추가.
+- 그런데 그동안 `corsHeaders()` 가 `env` 를 넘기지 않아 **`ALLOWED_ORIGINS` 가 실제로는 적용되지 않던 버그**가 있었다
+  (`isAllowedOrigin(origin)` → env 없이 호출되어 기본 오리진만 허용).
+  → `RUNTIME_ENV` 를 fetch 진입에서 잡아 `corsHeaders()` 가 참조하도록 수정. 이제 설정한 추가 오리진이 실제로 허용된다.
+- 검증: `Origin: https://ktmc-info-radar.pages.dev` → preflight 204·`access-control-allow-origin` 정상,
+  `https://rickynas1004.github.io` 유지, `http://localhost:8000` 유지, 그 외 오리진 403(`origin_not_allowed`).
+
+### 4) 라이브 검증 (실제 브라우저)
+- 로그인 화면 제목 `한국경영기술지도사 정보 레이더 (KTMC Info.Radar)` 표시.
+- `nas7` 로그인 → 대시보드 **진행 공고 1,536건**·헤더 제목 정상, `/api/login`·`/api/notices` **200**(CORS 오류 없음).
+- `data.js` 요청 없음(인증 모드), `/data.js`·`/data/notices.json` 직접 요청 404.
+- 증거: `evidence/kmtca-radar-cfpages/01-login.png`, `02-dashboard.png`
+- 확인 후 로그아웃(새로고침해도 로그인 화면 유지 = 브라우저에 세션 토큰 없음).

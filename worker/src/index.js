@@ -35,6 +35,10 @@ const LOGIN_MAX_FAILS = 10;
 
 const BASE_ALLOWED_ORIGINS = ['https://rickynas1004.github.io'];
 
+// 요청 처리 중 CORS 헤더 계산에 쓸 env(ALLOWED_ORIGINS). 스크립트(배포 버전)마다
+// 바인딩이 고정이므로 fetch 진입에서 한 번 잡아 두고 재사용한다.
+let RUNTIME_ENV = {};
+
 /* ------------------------------------------------------------------ */
 /* 공통 유틸                                                            */
 /* ------------------------------------------------------------------ */
@@ -58,7 +62,7 @@ function corsHeaders(origin) {
   h.set('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Upload-Secret');
   h.set('Access-Control-Max-Age', '86400');
   h.set('Vary', 'Origin');
-  if (origin && isAllowedOrigin(origin)) h.set('Access-Control-Allow-Origin', origin);
+  if (origin && isAllowedOrigin(origin, RUNTIME_ENV)) h.set('Access-Control-Allow-Origin', origin);
   return h;
 }
 
@@ -714,6 +718,7 @@ async function handleBootstrap(request, env, origin) {
 
 export default {
   async fetch(request, env) {
+    RUNTIME_ENV = env;
     const origin = request.headers.get('Origin') || '';
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';

@@ -27,8 +27,9 @@ SESSION_TTL = "604800"
 #    유료 플랜($5/월, CPU 30초 기본)이면 그대로 둔다.
 # 2026-11-28: 사용자 계정이 Free 플랜이라 5000으로 낮춰 배포함(로그인 정상 확인).
 PBKDF2_ITERATIONS = "5000"
-# 허용 오리진(콤마 구분). 기본값 외에 추가할 때만 사용.
-# ALLOWED_ORIGINS = "https://rickynas1004.github.io"
+# 허용 오리진(콤마 구분). 기본값(https://rickynas1004.github.io)에 추가로 허용할 오리진만 적는다.
+# 2026-11-28: GitHub 계정 정지 중 임시 운영용 Cloudflare Pages 주소 추가.
+ALLOWED_ORIGINS = "https://rickynas1004.github.io,https://ktmc-info-radar.pages.dev"
 
 [observability]
 enabled = true

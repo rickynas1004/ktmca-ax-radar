@@ -27,11 +27,19 @@ const MAX_PASSWORD = 200;
 const MAX_BODY_BYTES = 24 * 1024 * 1024;      // KV 값 상한(25MB)보다 여유 있게
 
 const USERNAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/;
+// 셀프 가입 아이디는 소문자·숫자·_·- 3~24자로 제한한다(대소문자 혼동 방지)
+const REGISTER_USERNAME_RE = /^[a-z0-9][a-z0-9_-]{2,23}$/;
+// 본인이 직접 고치는 표시명 상한
+const SELF_DISPLAY_NAME_MAX = 30;
 const ROLES = new Set(['admin', 'user']);
 
 // 로그인 실패 제한 (같은 아이디 + IP 기준)
 const LOGIN_WINDOW_SEC = 10 * 60;
 const LOGIN_MAX_FAILS = 10;
+
+// 셀프 가입 제한 (같은 IP 기준 1시간)
+const REGISTER_WINDOW_SEC = 60 * 60;
+const REGISTER_MAX_PER_IP = 20;
 
 const BASE_ALLOWED_ORIGINS = ['https://rickynas1004.github.io'];
 
@@ -327,6 +335,25 @@ function validateDisplayName(v, fallback) {
   return { value: s };
 }
 
+/** 셀프 가입 아이디: 영문 소문자·숫자·_·- 로 시작해 3~24자 */
+function validateRegisterUsername(v) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!REGISTER_USERNAME_RE.test(s)) {
+    return { error: '아이디는 영문 소문자·숫자·_·- 로 3~24자여야 합니다.' };
+  }
+  return { value: s };
+}
+
+/** 본인이 직접 입력하는 표시명: 1~30자 필수 */
+function validateSelfDisplayName(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return { error: '이름을 입력하세요.' };
+  if (s.length > SELF_DISPLAY_NAME_MAX) {
+    return { error: `이름은 ${SELF_DISPLAY_NAME_MAX}자 이내로 입력하세요.` };
+  }
+  return { value: s };
+}
+
 function validatePassword(v) {
   const s = String(v ?? '');
   if (s.length < MIN_PASSWORD) return { error: `비밀번호는 ${MIN_PASSWORD}자 이상이어야 합니다.` };
@@ -365,6 +392,21 @@ async function bumpLoginFail(env, key, fails) {
   const rec = { fails: n, until: n >= LOGIN_MAX_FAILS ? nowSec() + LOGIN_WINDOW_SEC : 0 };
   await env.RADAR_KV.put(key, JSON.stringify(rec), { expirationTtl: LOGIN_WINDOW_SEC });
   return rec;
+}
+
+/** 셀프 가입 횟수 제한 (같은 IP 1시간에 REGISTER_MAX_PER_IP 회) */
+async function registerThrottle(env, ip) {
+  const key = `rl:register:${ip || 'unknown'}`;
+  const raw = await env.RADAR_KV.get(key);
+  let n = 0;
+  if (raw) {
+    try { n = parseInt(JSON.parse(raw).n, 10) || 0; } catch { n = 0; }
+  }
+  return { key, n, blocked: n >= REGISTER_MAX_PER_IP };
+}
+
+async function bumpRegister(env, key, n) {
+  await env.RADAR_KV.put(key, JSON.stringify({ n: n + 1 }), { expirationTtl: REGISTER_WINDOW_SEC });
 }
 
 /* ------------------------------------------------------------------ */
@@ -467,6 +509,117 @@ async function handleChangePassword(request, env, origin, auth) {
   // 현재 기기는 계속 쓸 수 있도록 새 토큰 발급
   const { token, expiresAt } = await signToken(user, env);
   return json({ ok: true, token, expiresAt, user: publicUser(user) }, 200, origin);
+}
+
+/* ------------------------------------------------------------------ */
+/* 셀프 가입 · 내 정보 수정                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * POST /api/register  (공개)
+ *  - 입력: username(소문자·숫자·_·- 3~24자), displayName(1~30자), password(8자 이상)
+ *  - role: user / active: true / mustChangePassword: false 로 저장하고 바로 세션 발급
+ */
+async function handleRegister(request, env, origin) {
+  const ip = clientIp(request);
+  const throttle = await registerThrottle(env, ip);
+  if (throttle.blocked) {
+    return fail(429, 'too_many_requests', '가입 요청이 너무 많습니다. 잠시 후 다시 시도하세요.', origin);
+  }
+  await bumpRegister(env, throttle.key, throttle.n);
+
+  const { body, error } = await readJsonBody(request);
+  if (error) return fail(error.status, error.code, error.message, origin);
+
+  const u = validateRegisterUsername(body.username);
+  if (u.error) return fail(400, 'invalid_username', u.error, origin);
+  const d = validateSelfDisplayName(body.displayName);
+  if (d.error) return fail(400, 'invalid_display_name', d.error, origin);
+  const p = validatePassword(body.password ?? body.newPassword);
+  if (p.error) return fail(400, 'weak_password', p.error, origin);
+
+  if (await getUser(env, u.value)) {
+    return fail(409, 'user_exists', `이미 '${u.value}' 아이디가 있습니다. 다른 아이디를 입력하세요.`, origin);
+  }
+
+  const rec = await makePasswordRecord(p.value, env);
+  const ts = nowIso();
+  const user = {
+    username: u.value,
+    displayName: d.value,
+    role: 'user',
+    active: true,
+    ...rec,
+    tokenVersion: 1,
+    mustChangePassword: false,
+    createdAt: ts,
+    updatedAt: ts,
+    lastLoginAt: ts,
+    createdBy: 'self-register',
+  };
+  await putUser(env, user);
+
+  const { token, expiresAt } = await signToken(user, env);
+  return json({ ok: true, token, expiresAt, user: publicUser(user) }, 201, origin);
+}
+
+/**
+ * PATCH /api/me  ·  POST /api/me/profile  (로그인 필요)
+ *  - displayName: 본인 이름 직접 수정 (1~30자)
+ *  - newPassword + currentPassword: 현재 비밀번호 확인 후 변경(선택)
+ */
+async function handleUpdateMe(request, env, origin, auth) {
+  const { body, error } = await readJsonBody(request);
+  if (error) return fail(error.status, error.code, error.message, origin);
+
+  const next = { ...auth.user };
+  const changes = [];
+
+  if (body.displayName !== undefined) {
+    const d = validateSelfDisplayName(body.displayName);
+    if (d.error) return fail(400, 'invalid_display_name', d.error, origin);
+    if (d.value !== (auth.user.displayName || auth.user.username)) {
+      next.displayName = d.value;
+      changes.push('displayName');
+    }
+  }
+
+  const newPassword = body.newPassword ?? body.password;
+  if (newPassword !== undefined && newPassword !== null && newPassword !== '') {
+    const current = String(body.currentPassword ?? body.current ?? '');
+    const p = validatePassword(newPassword);
+    if (p.error) return fail(400, 'weak_password', p.error, origin);
+    if (!current) {
+      return fail(400, 'missing_current_password', '현재 비밀번호를 입력하세요.', origin);
+    }
+    if (!(await verifyPassword(current, auth.user))) {
+      return fail(400, 'invalid_current_password', '현재 비밀번호가 올바르지 않습니다.', origin);
+    }
+    if (p.value === current) {
+      return fail(400, 'same_password', '이전과 다른 비밀번호를 입력하세요.', origin);
+    }
+    Object.assign(next, await makePasswordRecord(p.value, env));
+    next.mustChangePassword = false;
+    next.passwordChangedAt = nowIso();
+    next.tokenVersion = (auth.user.tokenVersion || 1) + 1; // 다른 기기 세션 무효화
+    changes.push('password');
+  }
+
+  if (!changes.length) {
+    return fail(400, 'no_changes', '변경할 내용이 없습니다.', origin);
+  }
+
+  next.updatedAt = nowIso();
+  await putUser(env, next);
+
+  const res = { ok: true, user: publicUser(next), changes };
+  // 비밀번호를 바꿨으면 현재 기기는 새 토큰으로 계속 쓴다
+  if (changes.includes('password')) {
+    const t = await signToken(next, env);
+    res.token = t.token;
+    res.expiresAt = t.expiresAt;
+  }
+  return json(res, 200, origin);
 }
 
 async function handleNotices(request, env, origin, auth) {
@@ -751,6 +904,11 @@ export default {
         return await handleLogin(request, env, origin);
       }
 
+      // 셀프 회원가입 (공개) — IP 기준 횟수 제한은 handleRegister 안에서 처리
+      if (path === '/api/register' && method === 'POST') {
+        return await handleRegister(request, env, origin);
+      }
+
       if (path === '/api/bootstrap' && method === 'POST') {
         return await handleBootstrap(request, env, origin);
       }
@@ -774,7 +932,7 @@ export default {
         return json({
           ok: true,
           service: 'kmtca-radar-api',
-          endpoints: ['/api/health', '/api/login', '/api/me', '/api/me/password', '/api/notices',
+          endpoints: ['/api/health', '/api/login', '/api/register', '/api/me', '/api/me/password', '/api/notices',
             '/api/admin/users', '/api/admin/users/:username', '/api/admin/notices', '/api/bootstrap'],
         }, 200, origin);
       }
@@ -786,6 +944,11 @@ export default {
 
         if (path === '/api/me' && method === 'GET') {
           return await handleMe(request, env, origin, auth);
+        }
+
+        // 내 정보(이름)·비밀번호 수정 — PATCH /api/me 또는 POST /api/me/profile
+        if ((path === '/api/me' && method === 'PATCH') || (path === '/api/me/profile' && method === 'POST')) {
+          return await handleUpdateMe(request, env, origin, auth);
         }
 
         if (path === '/api/me/password' && method === 'POST') {

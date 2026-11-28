@@ -221,6 +221,9 @@
   .gate-card h2{margin:14px 0 5px;font-size:18px;letter-spacing:-.4px;line-height:1.3;word-break:keep-all}
   .gate-card h2 .ttl-en{display:block}
   .gate-sub{margin:0 0 16px;font-size:12.5px;color:var(--muted);line-height:1.6}
+  .gate-tabs{display:flex;gap:4px;background:#e9eef6;border-radius:12px;padding:4px;margin:0 0 12px}
+  .gate-tabs button{flex:1;padding:9px 6px;border-radius:9px;font-size:13px;font-weight:700;color:var(--ink-2)}
+  .gate-tabs button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(15,23,42,.12)}
   .gate label{display:block;margin-bottom:11px;font-size:12px;font-weight:700;color:var(--ink-2)}
   .gate input{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:15px}
   .gate input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(13,148,136,.15)}
@@ -295,7 +298,7 @@
     </div>
     <div class="accountbar" id="accountbar" hidden>
       <span class="who"><b id="whoName"></b><span id="whoRole"></span></span>
-      <button class="ghost-btn" id="btnChangePw" type="button">비밀번호 변경</button>
+      <button class="ghost-btn" id="btnProfile" type="button">내 정보 수정</button>
       <button class="ghost-btn" id="btnAdminUsers" type="button" hidden>사용자 관리</button>
       <button class="ghost-btn" id="btnLogout" type="button">로그아웃</button>
     </div>
@@ -399,28 +402,43 @@
   <div class="gate-card">
     <div class="gate-logo">K·A</div>
     <h2>한국경영기술지도사 정보 레이더<span class="ttl-en"> (KTMC Info.Radar)</span></h2>
-    <p class="gate-sub">초대받은 사용자만 열람할 수 있습니다. 아이디와 비밀번호를 입력하세요.</p>
+    <p class="gate-sub" id="gateSub">아이디와 비밀번호로 로그인하세요. 계정이 없으면 회원가입 탭에서 바로 만들 수 있습니다.</p>
+    <div class="gate-tabs" role="tablist">
+      <button class="on" id="tabLogin" type="button" role="tab" aria-selected="true">로그인</button>
+      <button id="tabRegister" type="button" role="tab" aria-selected="false">회원가입</button>
+    </div>
     <form id="loginForm" autocomplete="on">
       <label for="loginId">아이디<input id="loginId" name="username" autocapitalize="none" autocorrect="off" autocomplete="username" required /></label>
       <label for="loginPw">비밀번호<input id="loginPw" name="password" type="password" autocomplete="current-password" required /></label>
       <button class="btn primary" id="loginBtn" type="submit">로그인</button>
       <div class="gate-err" id="loginErr" hidden></div>
     </form>
-    <p class="gate-foot">계정이 없으면 관리자에게 요청하세요.</p>
+    <form id="registerForm" autocomplete="on" hidden>
+      <label for="regId">아이디 (영문 소문자·숫자·_·- 3~24자)<input id="regId" name="username" autocapitalize="none" autocorrect="off" autocomplete="username" required minlength="3" maxlength="24" pattern="[a-z0-9][a-z0-9_\-]{2,23}" /></label>
+      <label for="regName">이름 (표시명)<input id="regName" name="displayName" maxlength="30" autocomplete="name" required /></label>
+      <label for="regPw">비밀번호 (8자 이상)<input id="regPw" name="new-password" type="password" autocomplete="new-password" required minlength="8" /></label>
+      <label for="regPw2">비밀번호 확인<input id="regPw2" name="confirm-password" type="password" autocomplete="new-password" required minlength="8" /></label>
+      <button class="btn primary" id="registerBtn" type="submit">가입하기</button>
+      <div class="gate-err" id="registerErr" hidden></div>
+    </form>
+    <p class="gate-foot">가입하면 바로 이용할 수 있습니다. 초기 비밀번호를 받은 사용자는 로그인 후 <b>내 정보 수정</b>에서 바꿀 수 있습니다.</p>
   </div>
 </div>
 
-<!-- 비밀번호 변경 -->
-<div class="modal" id="pwModal">
+<!-- 내 정보 수정 (이름 · 비밀번호) -->
+<div class="modal" id="profileModal">
   <div class="inner">
-    <button class="icon-btn close" id="pwClose" type="button">✕</button>
-    <h3>비밀번호 변경</h3>
-    <form class="form" id="pwForm">
-      <label>현재 비밀번호<input type="password" id="pwCurrent" autocomplete="current-password" required /></label>
-      <label>새 비밀번호 (8자 이상)<input type="password" id="pwNew" autocomplete="new-password" required minlength="8" /></label>
-      <label>새 비밀번호 확인<input type="password" id="pwNew2" autocomplete="new-password" required minlength="8" /></label>
-      <div class="form-err" id="pwErr" hidden></div>
-      <div class="actions"><button class="btn primary" id="pwSubmit" type="submit">변경</button></div>
+    <button class="icon-btn close" id="profileClose" type="button">✕</button>
+    <h3>내 정보 수정</h3>
+    <form class="form" id="profileForm">
+      <label>아이디<input id="pfId" readonly /></label>
+      <label>이름 (표시명)<input id="pfName" maxlength="30" autocomplete="name" required /></label>
+      <div class="hint" style="margin:2px 0 12px">비밀번호를 바꾸려면 아래 세 칸을 입력하세요. 비워 두면 이름만 저장됩니다.</div>
+      <label>현재 비밀번호<input type="password" id="pfCurrent" autocomplete="current-password" /></label>
+      <label>새 비밀번호 (8자 이상)<input type="password" id="pfNew" autocomplete="new-password" minlength="8" /></label>
+      <label>새 비밀번호 확인<input type="password" id="pfNew2" autocomplete="new-password" minlength="8" /></label>
+      <div class="form-err" id="pfErr" hidden></div>
+      <div class="actions"><button class="btn primary" id="pfSubmit" type="submit">저장</button></div>
     </form>
   </div>
 </div>
@@ -546,6 +564,25 @@ function setLoginError(msg){
   const el = $('#loginErr'); if(!el) return;
   el.textContent = msg || ''; el.hidden = !msg;
 }
+function setRegisterError(msg){
+  const el = $('#registerErr'); if(!el) return;
+  el.textContent = msg || ''; el.hidden = !msg;
+}
+
+/* 로그인 / 회원가입 탭 전환 */
+function setGateMode(mode){
+  const reg = mode === 'register';
+  const tl = $('#tabLogin'), tr = $('#tabRegister');
+  if(tl){ tl.classList.toggle('on', !reg); tl.setAttribute('aria-selected', String(!reg)); }
+  if(tr){ tr.classList.toggle('on', reg); tr.setAttribute('aria-selected', String(reg)); }
+  if($('#loginForm')) $('#loginForm').hidden = reg;
+  if($('#registerForm')) $('#registerForm').hidden = !reg;
+  const sub = $('#gateSub');
+  if(sub) sub.textContent = reg
+    ? '아이디와 이름, 비밀번호만 정하면 바로 가입됩니다.'
+    : '아이디와 비밀번호로 로그인하세요. 계정이 없으면 회원가입 탭에서 바로 만들 수 있습니다.';
+  setLoginError(''); setRegisterError('');
+}
 function setAccountUI(user){
   CURRENT_USER = user || null;
   const bar = $('#accountbar'); if(!bar) return;
@@ -576,6 +613,33 @@ async function doLogin(ev){
   }
 }
 
+async function doRegister(ev){
+  if(ev) ev.preventDefault();
+  const username = $('#regId').value.trim().toLowerCase();
+  const displayName = $('#regName').value.trim();
+  const pw = $('#regPw').value, pw2 = $('#regPw2').value;
+  const failMsg = (m) => { setRegisterError(m); return false; };
+  setRegisterError('');
+  if(!/^[a-z0-9][a-z0-9_-]{2,23}$/.test(username)) return failMsg('아이디는 영문 소문자·숫자·_·- 로 3~24자여야 합니다.');
+  if(!displayName) return failMsg('이름을 입력하세요.');
+  if(displayName.length > 30) return failMsg('이름은 30자 이내로 입력하세요.');
+  if(pw.length < 8) return failMsg('비밀번호는 8자 이상이어야 합니다.');
+  if(pw !== pw2) return failMsg('비밀번호 확인이 일치하지 않습니다.');
+  const btn = $('#registerBtn');
+  btn.disabled = true; btn.textContent = '가입 중…';
+  try {
+    const data = await apiRequest('/api/register', { method:'POST', auth:false, body:{ username, displayName, password: pw } });
+    saveSession(data.token, data.user);
+    $('#regPw').value = ''; $('#regPw2').value = '';
+    toast('가입되었습니다. 환영합니다!');
+    await enterApp(data.user);
+  } catch(err){
+    setRegisterError(err.code === 'user_exists' ? '이미 사용 중인 아이디입니다. 다른 아이디를 입력하세요.' : err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '가입하기';
+  }
+}
+
 async function enterApp(user){
   if(user) saveSession(null, user);
   setAccountUI(CURRENT_USER);
@@ -596,8 +660,8 @@ async function enterApp(user){
     $('#list').innerHTML = '<div class="empty" style="grid-column:1/-1"><strong>아직 등록된 공고가 없습니다</strong>수집기(collect.py)가 공고를 올리면 여기에 표시됩니다.</div>';
   }
   if(CURRENT_USER && CURRENT_USER.mustChangePassword){
-    toast('초기 비밀번호입니다. 비밀번호를 변경해 주세요.');
-    openPwModal();
+    toast('초기 비밀번호입니다. 내 정보 수정에서 비밀번호를 바꿔 주세요.');
+    openProfileModal();
   }
 }
 
@@ -615,34 +679,54 @@ function doLogout(){
   setTimeout(() => location.reload(), 150);
 }
 
-/* ---- 비밀번호 변경 ---- */
-function openPwModal(){
-  $('#pwForm').reset();
-  $('#pwErr').hidden = true;
-  $('#pwModal').classList.add('on');
+/* ---- 내 정보 수정 (이름 · 비밀번호) ---- */
+function openProfileModal(){
+  const u = CURRENT_USER || {};
+  if(!u.username){ toast('로그인 정보가 없습니다. 다시 로그인하세요.'); return; }
+  if($('#profileForm')) $('#profileForm').reset();
+  $('#pfId').value = u.username;
+  $('#pfName').value = u.displayName || u.username;
+  $('#pfErr').hidden = true;
+  $('#profileModal').classList.add('on');
+  $('#pfName').focus();
 }
-function closePwModal(){ $('#pwModal').classList.remove('on'); }
+function closeProfileModal(){ $('#profileModal').classList.remove('on'); }
 
-async function submitPw(ev){
+async function submitProfile(ev){
   ev.preventDefault();
-  const cur = $('#pwCurrent').value, n1 = $('#pwNew').value, n2 = $('#pwNew2').value;
-  const errEl = $('#pwErr');
+  const errEl = $('#pfErr');
   const failMsg = (m) => { errEl.textContent = m; errEl.hidden = false; return false; };
   errEl.hidden = true;
-  if(n1.length < 8) return failMsg('새 비밀번호는 8자 이상이어야 합니다.');
-  if(n1 !== n2) return failMsg('새 비밀번호 확인이 일치하지 않습니다.');
-  if(n1 === cur) return failMsg('이전과 다른 비밀번호를 입력하세요.');
-  const btn = $('#pwSubmit'); btn.disabled = true; btn.textContent = '변경 중…';
+  const u = CURRENT_USER || {};
+  const name = $('#pfName').value.trim();
+  const cur = $('#pfCurrent').value, n1 = $('#pfNew').value, n2 = $('#pfNew2').value;
+  if(!name) return failMsg('이름을 입력하세요.');
+  if(name.length > 30) return failMsg('이름은 30자 이내로 입력하세요.');
+  const wantPw = !!(n1 || n2 || cur);
+  if(wantPw){
+    if(!cur) return failMsg('비밀번호를 바꾸려면 현재 비밀번호를 입력하세요.');
+    if(n1.length < 8) return failMsg('새 비밀번호는 8자 이상이어야 합니다.');
+    if(n1 !== n2) return failMsg('새 비밀번호 확인이 일치하지 않습니다.');
+  }
+  const nameChanged = name !== (u.displayName || u.username);
+  if(!nameChanged && !wantPw) return failMsg('변경할 내용이 없습니다.');
+
+  const body = {};
+  if(nameChanged) body.displayName = name;
+  if(wantPw){ body.currentPassword = cur; body.newPassword = n1; }
+
+  const btn = $('#pfSubmit'); btn.disabled = true; btn.textContent = '저장 중…';
   try {
-    const data = await apiRequest('/api/me/password', { method:'POST', body:{ currentPassword: cur, newPassword: n1 } });
+    const data = await apiRequest('/api/me', { method:'PATCH', body });
     if(data.token) saveSession(data.token, null);
-    if(data.user){ data.user.mustChangePassword = false; saveSession(null, data.user); setAccountUI(data.user); }
-    closePwModal();
-    toast('비밀번호를 변경했습니다');
+    if(data.user){ saveSession(null, data.user); setAccountUI(data.user); }
+    closeProfileModal();
+    toast(wantPw ? '내 정보와 비밀번호를 저장했습니다' : '내 정보를 저장했습니다');
+    if(wantPw) setLoginError('');
   } catch(err){
     failMsg(err.message);
   } finally {
-    btn.disabled = false; btn.textContent = '변경';
+    btn.disabled = false; btn.textContent = '저장';
   }
 }
 
@@ -752,16 +836,19 @@ async function removeUser(username){
 }
 
 if($('#loginForm')) $('#loginForm').addEventListener('submit', doLogin);
-if($('#pwForm')) $('#pwForm').addEventListener('submit', submitPw);
+if($('#registerForm')) $('#registerForm').addEventListener('submit', doRegister);
+if($('#tabLogin')) $('#tabLogin').onclick = () => setGateMode('login');
+if($('#tabRegister')) $('#tabRegister').onclick = () => setGateMode('register');
+if($('#profileForm')) $('#profileForm').addEventListener('submit', submitProfile);
 if($('#userForm')) $('#userForm').addEventListener('submit', submitUserForm);
-if($('#btnChangePw')) $('#btnChangePw').onclick = openPwModal;
+if($('#btnProfile')) $('#btnProfile').onclick = openProfileModal;
 if($('#btnAdminUsers')) $('#btnAdminUsers').onclick = openUsersModal;
 if($('#btnLogout')) $('#btnLogout').onclick = () => { if(confirm('로그아웃할까요?')) doLogout(); };
-if($('#pwClose')) $('#pwClose').onclick = closePwModal;
+if($('#profileClose')) $('#profileClose').onclick = closeProfileModal;
 if($('#usersClose')) $('#usersClose').onclick = closeUsersModal;
 if($('#btnAddUser')) $('#btnAddUser').onclick = () => openUserForm(null);
 if($('#ufCancel')) $('#ufCancel').onclick = () => { $('#userFormView').hidden = true; $('#userListView').hidden = false; };
-if($('#pwModal')) $('#pwModal').onclick = e => { if(e.target.id === 'pwModal') closePwModal(); };
+if($('#profileModal')) $('#profileModal').onclick = e => { if(e.target.id === 'profileModal') closeProfileModal(); };
 if($('#usersModal')) $('#usersModal').onclick = e => { if(e.target.id === 'usersModal') closeUsersModal(); };
 
 /* ================= 준비 ================= */
@@ -1127,7 +1214,7 @@ document.addEventListener('keydown', e => {
   if(e.key !== 'Escape') return;
   closeSheet();
   $('#infoModal').classList.remove('on');
-  $('#pwModal').classList.remove('on');
+  $('#profileModal').classList.remove('on');
   $('#usersModal').classList.remove('on');
 });
 
@@ -1268,6 +1355,7 @@ async function startLegacy(){
 /* WORKER_API_BASE 설정 시 — 로그인 전에는 공고 데이터를 요청하지 않는다 */
 async function startAuth(){
   showGate(true);
+  setGateMode('login');
   setLoginError('');
   if(!getToken()) return;            // 로그인 화면 유지
   try {

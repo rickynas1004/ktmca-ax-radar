@@ -733,3 +733,44 @@ GitHub 해제 전까지 Cloudflare Pages(무료)에 정적 파일만 올려 운�
 - 로그인 후 `/api/notices` 응답으로 2,337건·231건 확인. 진행(마감일 확인) 1,597 · 전문가모집 54(그중 진행 8) · 수행기관·법인 143(그중 진행 19).
 - 업로드 시크릿은 저장소 밖 `work/kmtca-radar-deploy/secrets.env`(chmod 600)와 gitignore 처리한 `apps/kmtca-radar/.upload_secret`(chmod 600)에 보관 — 값은 어디에도 커밋하지 않는다.
 - 자동 수집에서 쓰는 명령: `RADAR_UPLOAD_SECRET="$(cat apps/kmtca-radar/.upload_secret)" python3 collect.py --upload-url https://kmtca-radar-api.rickynas7.workers.dev/api/admin/notices`
+
+---
+
+## 나라장터(G2B) 용역 입찰 수집원 연동 (2026-11-29)
+
+### 배경
+TP 연동 보고에 남겨 둔 "나라장터 용역 입찰은 OpenAPI 인증키가 있어야 한다"의 후속. 공공데이터포털에서
+**조달청 나라장터 입찰공고정보서비스(15129394)** 활용신청 → 키 발급 → HTTP 200 정상 응답 확인 후 수집기에 붙였다.
+
+### 키 보관 (값은 어디에도 남기지 않는다)
+- 로컬 파일 `apps/kmtca-radar/.g2b_key` (chmod 600) — `.gitignore`에 추가해 커밋 차단.
+- 수집기는 `os.environ["G2B_API_KEY"]` → `.g2b_key` 순서로 읽는다(`g2b_api_key()`). 없으면 나라장터만 건너뛰고 나머지는 정상 수집.
+- API 응답은 `data/cache/g2b_servc_<기간>_<페이지>.json`에 남기며 요청 파라미터(키)는 저장하지 않는다.
+
+### 구현 (`collect_g2b`)
+| 항목 | 내용 |
+|---|---|
+| 엔드포인트 | `https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoServc02` (용역) |
+| 조회 범위 | `inqryDiv=1`(공고게시일시), 최근 **7일**, `numOfRows=999` 페이지 넘김 → 보통 **6콜/실행** (일 1,000콜 한도 절약) |
+| 선별 | 7일 용역 5,524건 → 제목·조달분류로 **144건**(중복 정리 후 133건). `G2B_KEEP_RE`(경영·컨설팅·정책연구·평가·교육·마케팅·판로·AI·DX·데이터·ISP·스마트공장·인력/조직) → `G2B_DROP_RE`(청소·경비·시설·폐기물·운송·숙박·여행·감리·설계·측량·시험검사·의료·농림수산·지역개발(마을만들기)·전시/디자인/인쇄·어학·해외연수) 순 판정 |
+| 필드 매핑 | `bidClseDt`→`applyEnd`, `bidBeginDt`→`applyStart`, `bidNtceDt`→`postedAt`, `bidNtceDtlUrl`→`url`, `ntceInsttNm`/`dminsttNm`→`org`(+수요기관), `refNo`→`noticeNo`, `asignBdgtAmt`/`presmptPrce`→`budget` |
+| 요약 | `분류 대/중분류 · 배정예산 · 계약방법 · 낙찰방법 · 수요기관 · 담당` 을 한 줄로. 입찰마감일은 `deadlineText`에도 원문 그대로(`입찰마감 2026-12-04 10:00:00`) |
+| 첨부 | `ntceSpecDocUrl1~10`/`ntceSpecFileNm1~10` → 공고서·제안요청서·과업지시서 링크(최대 5개) |
+| 분류 | 성격은 **`수행기관·법인참여`** 고정(`primaryNature`), `employment`에 `사업자·법인 참여`, `employmentRisk=true`, `fit="법인·기관 참여 검토"`, `bid=true` |
+| 중복 | 같은 제목 재공고·정정공고는 같은 출처 중복 정리에서 하나만. 기관 게시판(NIA·TIPA·TP)에 같은 건이 있으면 본문·첨부가 있는 쪽을 남기고 나라장터의 마감일·공고번호를 채워 넣는다(`alsoG2B`) |
+| CLI | `--no-g2b`(생략), `--g2b-days`(기본 7), `--g2b-max-pages`(기본 8). `--refresh`면 나라장터도 새로 받는다 |
+
+### 결과 (2026-11-29 23:07 KST 수집·업로드)
+- 전체 2,337 → **2,452건**, 출처 21 → **22곳**(`나라장터(G2B)` 133건).
+- **수행기관·법인 143 → 271건**, 그중 진행·마감일 확인 19 → **109건**. 겸업 리스크 95건.
+- 진행(마감일 확인) 1,710 · 상시·날짜미상 227 · 마감 515 · 전문가모집 58(진행 8) · AX·DX 395 · D-7 383 · 교육 227.
+- 운영 Worker 업로드 HTTP 200(공고 2,452 · 교육 227), 라이브(`https://ktmc-info-radar.pages.dev`)에서 `데이터 정보`에 `나라장터(G2B) — 133건` 표시와 목록·상세(분류·예산·첨부·마감·원문 링크) 확인.
+
+### 실행 메모
+- 이 작업 환경은 셸 호출이 끝나면 하위 프로세스를 정리해 **회당 300초**까지만 돌릴 수 있어, `--refresh` 전체(콜드 6~15분)를 한 번에 끝낼 수 없다. 이번에는 수집원 묶음별로 같은 함수를 호출해 `tmp/parts`에 이어 담고 마지막에 `finalize → write_outputs → upload_payload`를 실행했다(로직 동일, 모든 수집원 실제 새 수집).
+- 일상 운영은 기존과 같이 한 줄이면 된다: `RADAR_UPLOAD_SECRET="$(cat apps/kmtca-radar/.upload_secret)" python3 apps/kmtca-radar/collect.py --refresh --upload-url https://kmtca-radar-api.rickynas7.workers.dev/api/admin/notices`
+
+### 남은 한계
+- 나라장터 공고의 자격요건·제출서류는 API가 주지 않는다(제목·분류·예산·마감·첨부 링크까지). 첨부 HWP/PDF 본문 파싱은 아직 붙이지 않아 화면에는 "4대 정보 중 2/4 · 원문 확인"으로 표시된다.
+- 선별은 제목·조달분류 기반 규칙이라 분야 경계의 공고(예: 지역 상권 데이터 구축, 연구조사서비스로 분류된 타 분야 연구)는 일부 섞인다. 규칙은 `G2B_KEEP_RE`/`G2B_DROP_RE` 두 곳만 고치면 된다.
+- 일 1,000콜 한도: 7일 창 6콜 + 점검 호출이면 충분하지만, 기간을 늘리면(`--g2b-days`) 콜 수가 함께 는다.

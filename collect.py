@@ -14,6 +14,10 @@
      KODMA·협력재단·특구진흥재단·서울경제진흥원)
   6) 테크노파크(TP) — 경기TP(gtp.or.kr·pms.gtp.or.kr)·서울TP·인천TP·충남TP·부산TP
      사업공고·입찰공고·전문인력 모집공고 게시판
+  7) 나라장터(G2B) 용역 입찰공고 — 공공데이터포털 조달청 입찰공고정보서비스
+     (15129394 · getBidPblancListInfoServc02, 최근 7일). 인증키는 환경변수
+     G2B_API_KEY 또는 .g2b_key(git 제외). 경영·컨설팅·정책연구·평가·교육·
+     마케팅·AI·DX·데이터·정보화(ISP)·스마트공장 쪽만 추려 담는다.
 
 산출물
   data/notices.json     공고 원본 정제 데이터
@@ -24,7 +28,9 @@
 사용
   python3 collect.py              # 전체 수집 (상세·첨부 포함)
   python3 collect.py --fast       # 목록만 (상세 생략, 빠른 확인)
-  python3 collect.py --refresh    # 캐시 무시하고 새로 받기
+  python3 collect.py --refresh    # 캐시 무시하고 새로 받기(나라장터 API 포함)
+  python3 collect.py --no-g2b     # 나라장터(G2B) 용역 입찰만 빼고 수집
+  python3 collect.py --g2b-days 14  # 나라장터 조회 기간을 14일로
 
 주의
   - 마감일은 구조화 필드(엑셀/API/본문 신청기간)만 신뢰한다. 없으면 추정하지 않고
@@ -2833,6 +2839,265 @@ def collect_ktpa(notices, educations, fast: bool, pages: int = 3) -> int:
 
 
 # ----------------------------------------------------------------------------
+# 8) 나라장터(G2B) 용역 입찰공고 — 공공데이터포털 조달청 OpenAPI
+# ----------------------------------------------------------------------------
+# 공공데이터포털 15129394 「조달청 나라장터 입찰공고정보서비스」의 용역 조회
+# (`getBidPblancListInfoServc02`)를 쓴다. 인증키는 환경변수 G2B_API_KEY 또는
+# 이 폴더의 .g2b_key(git 제외, chmod 600)에서만 읽는다.
+#   · 하루 호출 한도(1,000콜)를 아끼려고 7일치를 한 번에 받아 numOfRows=999 로
+#     페이지를 넘기며 모으고(보통 6~7콜), 걸러내기는 받은 뒤 로컬에서 한다.
+#   · 응답은 data/cache 에 남겨 같은 기간을 다시 조회하지 않는다(--refresh 면 새로 받음).
+#   · 청소·경비·시설·폐기물·운송·숙박/여행·감리·설계 같은 단순 용역은 버리고,
+#     경영·컨설팅·정책연구·평가·교육훈련·마케팅/판로·AI·DX·데이터·정보화(ISP)·
+#     스마트공장 쪽만 남긴다(G2B_KEEP_RE → G2B_DROP_RE 순으로 판정).
+G2B_ENDPOINT = ("https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/"
+                "getBidPblancListInfoServc02")
+G2B_KEY_FILE = os.path.join(BASE_DIR, ".g2b_key")
+
+# 남길 공고 (경영지도사·AX·컨설팅·연구용역·평가·교육·마케팅·경영·전략·스마트공장·
+# 디지털전환·AI). 용역 입찰 제목에 실제로 쓰이는 표현만 넣는다.
+G2B_KEEP_RE = re.compile(r"""
+ (경영지도사|경영\s*컨설팅|경영컨설팅|경영\s*진단|경영\s*전략|경영\s*혁신|경영\s*자문|기업\s*진단|기업진단)
+|(컨설팅|컨설턴트|정책\s*자문|자문\s*용역|자문사업|전문가\s*자문|자문단)
+|(전략\s*(?:수립|기획|개발|연구|자문|보고서|고도화)|비전\s*수립|마스터\s*플랜|중장기\s*(?:계획|전략|발전)|정책\s*(?:연구|기획|제안)|정책연구)
+|(연구용역|학술\s*연구|인식\s*조사|만족도\s*조사|시장\s*조사|여론\s*조사|성과\s*분석|지표\s*개발|평가\s*(?:모형|체계|지표|도구)|개인정보\s*영향평가|연구\s*(?:개발|과제|보고서)|(?:기업|산업|시장|경영|인력|고용|정보화|데이터)\s*(?:실태조사|통계))
+|(사업화|창업\s*(?:지원|교육|컨설팅|보육)|보육\s*지원|투자\s*유치|비즈니스\s*모델|기술\s*사업화)
+|(마케팅|브랜드\s*(?:개발|전략|경영)|판로|수출\s*(?:지원|컨설팅|전략|마케팅)|바이어|글로벌\s*진출\s*지원)
+|(esg|지속가능\s*경영|공급망\s*실사)
+|(교육\s*(?:과정|프로그램|콘텐츠|운영|위탁|개발|훈련|서비스)|직무\s*교육|역량\s*강화|양성\s*과정|아카데미|연수\s*프로그램|훈련\s*프로그램|이러닝|e-?러닝|원격\s*교육|교육훈련|강사\s*(?:양성|파견|교육))
+|(\bai\b|인공지능|생성형|챗봇|\bllm\b|초거대|지능정보)
+|(디지털\s*전환|디지털전환|\bdx\b|\bax\b|스마트\s*(?:공장|제조|생태공장)|제조\s*혁신|스마트화)
+|(데이터\s*(?:플랫폼|분석|구축|품질|거버넌스|활용|표준|기반)|빅데이터|클라우드|정보화\s*(?:전략|계획|사업)|isp|ismp|디지털\s*트윈|메타버스|확장현실|\bxr\b|사물인터넷|\biot\b|\brpa\b|자동화\s*(?:구축|시스템|도입)|로봇\s*(?:도입|구축|활용|개발))
+|(인적자원|인사\s*(?:제도|관리|혁신)|노무\s*(?:자문|컨설팅)|조직\s*(?:진단|문화|혁신)|직무\s*분석|성과관리\s*체계)
+|(역량\s*진단|역량\s*개발|역량\s*향상|역량\s*제고)
+""", re.X | re.I)
+
+# 버릴 공고 — 단순 시설·청소·경비·운송·감리·설계, 그리고 내 분야와 겹치지 않는
+# 농림수산·의료·환경·문화·디자인·어학·지역개발(마을만들기) 분야.
+G2B_DROP_RE = re.compile(r"""
+ (청소|경비|시설관리|시설\s*관리|환경미화|소독|방역|조경|폐기물|재활용|철거|석면|해체|건설폐기물)
+|(급식|식당|구내식당|버스|차량|임차|렌트|통학|숙박|항공|여행|체험학습|수학여행|방과후|돌봄|보험|승강기|소방|전기안전)
+|(상수도|하수|정밀안전점검|측량|설계|감리|감독|건설사업관리|\bcm\b|정비사업|보수공사|도장|방수|시험|검사|의료|건강진단|번역|통역)
+|(유지보수|유지관리|유지\s*관리|운영\s*대행|경비용역|단가계약|연간\s*단가)
+|(입찰\s*집행계획|사업수행능력평가서|감독\s*권한)
+|(지역역량강화|마을만들기|마을\s*만들기|기초생활거점|도시재생|취약지역|휴먼케어|새뜰마을|농촌|농업|축산|수산|어촌|임업|산림|유해발굴|발굴조사|문화재|낙농|팜유)
+|(외국어|어학|토익|토플|영어|중국어|일본어|회화|유학생|원어민|어학연수)
+|(감염병|마이크로바이옴|오가노이드|바이러스|백신|항체|임상|보건|병원|치료|질환|환자|의약|제약|의료제품)
+|(오염|환경\s*(?:관리|영향|기초)|대기|수질|토양|소음|진동|탄소|에너지\s*(?:자립|효율)|수소|발전소|전력)
+|(전시|박람회|축제|공연|행사\s*운영|개막식|체육|스포츠|관광|도서관|박물관|미술관|문화\s*예술|부스|성과공유회|교류회)
+|(인쇄|영상|방송|사보|소식지|캐릭터|디자인|광고|홍보물|굿즈)
+|(해외\s*연수|국외\s*연수|글로벌\s*연수|현장교육|런케이션|해외\s*교육|글로벌\s*교육\s*프로그램|창업\s*연수)
+|(교통영향|재해영향|환경영향|성별영향|아파트|재정비|공동주택|지구단위|도로|지방도|공사\b|터널|취수탑|하천|댐|항만)
+|(앵커|글로컬|특성화|캠프|멘토링\s*프로그램|현장\s*실습)
+|(안전보건|안전관리|위험성평가|소방시설|범죄예방|금연)
+""", re.X | re.I)
+
+
+def g2b_api_key() -> Optional[str]:
+    """나라장터 API 키 — 환경변수 우선, 없으면 .g2b_key 파일(600)."""
+    key = (os.environ.get("G2B_API_KEY") or "").strip()
+    if not key and os.path.exists(G2B_KEY_FILE):
+        try:
+            with open(G2B_KEY_FILE, encoding="utf-8") as f:
+                key = f.read().strip()
+        except OSError as e:
+            log(f"    ! .g2b_key 읽기 실패 {e}")
+    return key or None
+
+
+def g2b_get(params: Dict[str, Any], cache_key: str) -> Optional[Dict[str, Any]]:
+    """나라장터 API 호출 + 응답 JSON 캐시. 키는 요청에만 쓰고 파일에 남기지 않는다."""
+    p = cache_path(cache_key, "json")
+    if os.path.exists(p) and not REFRESH:
+        try:
+            return json.load(open(p, encoding="utf-8"))
+        except Exception:
+            pass
+    try:
+        r = SESSION.get(G2B_ENDPOINT, params=params, timeout=90)
+    except Exception as e:
+        log(f"    ! 나라장터 API 요청 실패 :: {e}")
+        return None
+    if r.status_code != 200:
+        log(f"    ! 나라장터 API HTTP {r.status_code} :: {r.text[:200]}")
+        return None
+    try:
+        data = r.json()
+    except Exception:
+        log("    ! 나라장터 API 응답이 JSON 이 아님(인증키·호출한도 확인)")
+        return None
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    return data
+
+
+def _num(v: Any) -> Optional[int]:
+    try:
+        s = str(v if v is not None else "").replace(",", "").strip()
+        return int(float(s)) if s else None
+    except ValueError:
+        return None
+
+
+def g2b_record(it: Dict[str, Any], title: str) -> Dict[str, Any]:
+    """API 한 건 → 레이더 공고 레코드.
+
+    bidClseDt→applyEnd, bidNtceDt→postedAt, bidNtceDtlUrl→url,
+    ntceInsttNm/dminsttNm→org 로 매핑하고 성격은 '수행기관·법인참여'로 둔다.
+    """
+    no = str(it.get("bidNtceNo") or "").strip()
+    ord_ = str(it.get("bidNtceOrd") or "000").strip() or "000"
+    inst = (it.get("ntceInsttNm") or "").strip()
+    dmin = (it.get("dminsttNm") or "").strip()
+    close = str(it.get("bidClseDt") or "").strip()
+    begin = str(it.get("bidBeginDt") or "").strip()
+    qual = str(it.get("bidQlfctRgstDt") or "").strip()
+    openg = str(it.get("opengDt") or "").strip()
+    lrg = (it.get("pubPrcrmntLrgClsfcNm") or "").strip()
+    mid = (it.get("pubPrcrmntMidClsfcNm") or "").strip()
+
+    deadline_text = ""
+    if close:
+        deadline_text = f"입찰마감 {close}"
+    elif qual:
+        deadline_text = f"입찰참가자격등록마감 {qual}"
+    elif openg:
+        deadline_text = f"개찰 {openg} · 입찰마감일 미공개"
+
+    parts: List[str] = []
+    if lrg or mid:
+        parts.append("분류 " + "/".join(x for x in (lrg, mid) if x))
+    amt = _num(it.get("asignBdgtAmt")) or _num(it.get("presmptPrce"))
+    if amt:
+        parts.append(f"{'배정예산' if _num(it.get('asignBdgtAmt')) else '추정가격'} {amt:,}원")
+    if it.get("cntrctCnclsMthdNm"):
+        parts.append(f"계약방법 {it['cntrctCnclsMthdNm']}")
+    if it.get("sucsfbidMthdNm"):
+        parts.append(f"낙찰방법 {it['sucsfbidMthdNm']}")
+    if dmin and dmin != inst:
+        parts.append(f"수요기관 {dmin}")
+    if it.get("ntceInsttOfclNm"):
+        parts.append("담당 " + str(it["ntceInsttOfclNm"]).strip()
+                     + (f" {it['ntceInsttOfclTelNo']}" if it.get("ntceInsttOfclTelNo") else ""))
+
+    atts: List[Dict[str, str]] = []
+    for i in range(1, 11):
+        u = (it.get(f"ntceSpecDocUrl{i}") or "").strip()
+        nm = (it.get(f"ntceSpecFileNm{i}") or "").strip()
+        if u:
+            atts.append({"name": nm or f"입찰공고 첨부{i}", "url": u})
+
+    rec: Dict[str, Any] = {
+        "id": f"g2b:{no}:{ord_}",
+        "source": "g2b",
+        "sourceLabel": "나라장터(G2B)",
+        "board": "용역입찰",
+        "org": inst or dmin or "조달청 나라장터",
+        "title": title,
+        "url": (it.get("bidNtceDtlUrl") or it.get("bidNtceUrl") or "").strip(),
+        "postedAt": None,          # 아래에서 bidNtceDt 로 채운다
+        "applyStart": smart_date(begin) if begin else None,
+        "applyEnd": smart_date(close) if close else None,
+        "deadlineText": deadline_text,
+        "summary": " · ".join(parts),
+        "eligibility": "",
+        "documents": [],
+        "applyMethod": "나라장터 전자입찰" + (f" ({it['bidMethdNm']})" if it.get("bidMethdNm") else ""),
+        "contact": " ".join(x for x in [str(it.get("ntceInsttOfclNm") or "").strip(),
+                                        str(it.get("ntceInsttOfclTelNo") or "").strip()] if x),
+        "attachments": atts,
+        "category": mid or lrg,
+        "noticeNo": (it.get("refNo") or "").strip(),
+        "budget": amt,
+        "bidType": (it.get("srvceDivNm") or "용역").strip(),
+        "hasDetail": False,
+        "detailNote": "나라장터 입찰공고 API 요약 · 과업지시서·규격서는 첨부파일과 원문에서 확인",
+        "prerequisiteText": "",
+        "prerequisiteEdu": False,
+    }
+    rec["postedAt"] = smart_date(str(it.get("bidNtceDt") or "")) or rec["postedAt"]
+    return rec
+
+
+def collect_g2b(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]],
+                fast: bool, days: int = 7, max_pages: int = 8) -> int:
+    log(f"  · 나라장터(G2B) 용역 입찰공고 API (최근 {days}일) …")
+    key = g2b_api_key()
+    if not key:
+        log("    ! G2B_API_KEY(또는 .g2b_key) 없음 — 나라장터 수집 생략")
+        return 0
+    bgn = (TODAY - timedelta(days=max(1, days) - 1)).strftime("%Y%m%d") + "0000"
+    end = TODAY.strftime("%Y%m%d") + "2359"
+
+    rows: List[Dict[str, Any]] = []
+    total: Optional[int] = None
+    seen_no: set = set()
+    for pg in range(1, (1 if fast else max_pages) + 1):
+        data = g2b_get({"serviceKey": key, "pageNo": pg, "numOfRows": 999,
+                        "inqryDiv": 1, "inqryBgnDt": bgn, "inqryEndDt": end,
+                        "type": "json"}, f"g2b_servc_{bgn}_{end}_{pg}")
+        if not data:
+            break
+        head = ((data.get("response") or {}).get("header") or {})
+        if str(head.get("resultCode")) not in ("00", "0"):
+            log(f"    ! 나라장터 API 오류 {head.get('resultCode')} {head.get('resultMsg')}")
+            break
+        body = ((data.get("response") or {}).get("body") or {})
+        if total is None:
+            total = _num(body.get("totalCount")) or 0
+        items = body.get("items") or {}
+        if isinstance(items, dict):
+            items = items.get("item") or []
+        if isinstance(items, dict):
+            items = [items]
+        if not items:
+            break
+        page_new = 0
+        for it in items:
+            k = (str(it.get("bidNtceNo") or ""), str(it.get("bidNtceOrd") or ""))
+            if k in seen_no:
+                continue
+            seen_no.add(k)
+            rows.append(it)
+            page_new += 1
+        log(f"      API p{pg} {page_new}건 (누적 {len(rows)}/{total})")
+        if total and len(rows) >= total:
+            break
+        time.sleep(0.2)
+    if not rows:
+        log("    ! 나라장터 응답 없음 — 이번 실행은 건너뜀")
+        return 0
+
+    kept = 0
+    for it in rows:
+        title = html.unescape(str(it.get("bidNtceNm") or "")).strip()
+        title = re.sub(r"\s+", " ", title)
+        if not title:
+            continue
+        if not G2B_KEEP_RE.search(title) or G2B_DROP_RE.search(title):
+            continue
+        rec = g2b_record(it, title)
+        if not rec.get("url"):
+            continue
+        resolve_deadline(rec, "")
+        classify(rec)
+        # 입찰은 사업자·법인 자격으로만 참여할 수 있다 → '수행기관·법인참여'로 고정
+        nature = [NATURE_CORP] + [x for x in (rec.get("nature") or []) if x != NATURE_CORP]
+        rec["nature"] = list(dict.fromkeys(nature))
+        rec["primaryNature"] = NATURE_CORP
+        rec["employment"] = list(dict.fromkeys(["사업자·법인 참여"] + (rec.get("employment") or [])))
+        rec["employmentRisk"] = True
+        rec["fit"] = "법인·기관 참여 검토"
+        rec["bid"] = True
+        if any(n["id"] == rec["id"] for n in notices):
+            continue
+        notices.append(rec)
+        kept += 1
+    log(f"      용역 {len(rows)}건 중 관련 {kept}건 선별")
+    return kept
+
+
+# ----------------------------------------------------------------------------
 # 마무리: D-day, 정렬, 통계, 출력
 # ----------------------------------------------------------------------------
 STALE_CUTOFF = "2026-07-01"          # 2026년 상반기 이전 공고
@@ -2878,6 +3143,38 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
     # 교육 → 공고 매칭
     for n in notices:
         match_educations(n, edu_out)
+
+    # 같은 제목 정규화 (같은 출처·교차 출처 중복 판정에 같이 쓴다)
+    def _norm_title(t: str) -> str:
+        return re.sub(r"[\s\[\]\(\)（）「」'\"·,.:\-~]", "", t or "")
+
+    # 나라장터(G2B) 입찰공고와 기관 게시판(NIA·TIPA·TP 등)의 같은 건을 하나로 합친다.
+    # 본문·첨부가 있는 기관 게시판 쪽을 남기고, 비어 있던 마감일·공고번호를 나라장터에서
+    # 채워 넣는다(그래야 마감일이 확인된 공고로 목록에 뜼다).
+    by_title: Dict[str, List[Dict[str, Any]]] = {}
+    for x in notices:
+        by_title.setdefault(_norm_title(x.get("title") or ""), []).append(x)
+    merged_g2b: set = set()
+    n_merged = 0
+    for group in by_title.values():
+        if len(group) < 2:
+            continue
+        g2b_rows = [x for x in group if x.get("source") == "g2b"]
+        others = [x for x in group if x.get("source") != "g2b"]
+        if not g2b_rows or not others:
+            continue
+        base = max(others, key=lambda y: (1 if y.get("applyEnd") else 0,
+                                          1 if y.get("hasDetail") else 0))
+        for src in g2b_rows:
+            for f in ("applyEnd", "applyStart", "deadlineText", "noticeNo"):
+                if not base.get(f) and src.get(f):
+                    base[f] = src[f]
+            base["alsoG2B"] = True
+            merged_g2b.add(src["id"])
+        n_merged += 1
+    if merged_g2b:
+        notices = [x for x in notices if x["id"] not in merged_g2b]
+        log(f"  · 나라장터·기관게시판 중복 공고 {len(merged_g2b)}건 통합({n_merged}개 제목)")
 
     for n in notices:
         d = dday(n.get("applyEnd"))
@@ -2957,9 +3254,6 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
 
     # 같은 출처에 같은 제목으로 두 번 올라온 건(사업신청 표 + 공지사항 등)은
     # 마감일·본문이 있는 쪽 하나만 남긴다.
-    def _norm_title(t: str) -> str:
-        return re.sub(r"[\s\[\]\(\)（）「」'\"·,.:\-~]", "", t or "")
-
     best: Dict[Tuple[str, str], Dict[str, Any]] = {}
     def _score(y: Dict[str, Any]) -> Tuple[int, int]:
         return (1 if y.get("applyEnd") else 0, 1 if y.get("hasDetail") else 0)
@@ -3066,6 +3360,10 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
             {"name": "전국TP(한국테크노파크진흥회)", "url": "https://www.technopark.or.kr/www/linkBoard/list.do?mid=1012&type=P",
              "note": "전국 19개 테크노파크 사업공고를 모은 링크보드(1,172건) — 원문 TP 사이트로 연결. "
                      "개별 수집 중인 경기·서울·인천·충남·부산TP는 중복 제외"},
+            {"name": "나라장터(G2B) 용역 입찰공고", "url": "https://www.g2b.go.kr/",
+             "note": "공공데이터포털 조달청 나라장터 입찰공고정보서비스(15129394) "
+                     "getBidPblancListInfoServc02 — 최근 7일 용역 입찰 중 경영·컨설팅·정책연구·평가·"
+                     "교육·마케팅·AI·DX·데이터·정보화(ISP)·스마트공장 쪽만 제목·분류로 선별"},
         ],
         "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. "
                    "요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다.",
@@ -3161,6 +3459,10 @@ def main() -> None:
     ap.add_argument("--tp-detail", type=int, default=8, help="테크노파크 게시판별 상세 수집 건수")
     ap.add_argument("--no-sanha", action="store_true", help="산하기관 수집 생략")
     ap.add_argument("--no-tp", action="store_true", help="테크노파크(경기·서울·인천·충남·부산TP) 수집 생략")
+    ap.add_argument("--no-g2b", action="store_true", help="나라장터(G2B) 용역 입찰 수집 생략")
+    ap.add_argument("--g2b-days", type=int, default=7, help="나라장터 조회 기간(일, 기본 7)")
+    ap.add_argument("--g2b-max-pages", type=int, default=8,
+                    help="나라장터 API 최대 페이지(999건/페이지 · 호출한도 절약용)")
     ap.add_argument("--tp-only", action="store_true", help="테크노파크만 수집 (로컬 점검용)")
     ap.add_argument("--upload-url", default=os.environ.get("RADAR_UPLOAD_URL", ""),
                     help="수집 후 업로드할 Worker 주소 (예: https://kmtca-radar-api.xxx.workers.dev/api/admin/notices)")
@@ -3256,6 +3558,13 @@ def main() -> None:
         log(f"    → 기업마당 {n}건")
     except Exception as e:
         log(f"! 기업마당 실패: {e}")
+
+    if not args.no_g2b:
+        try:
+            n = collect_g2b(notices, educations, args.fast, args.g2b_days, args.g2b_max_pages)
+            log(f"    → 나라장터(G2B) {n}건")
+        except Exception as e:
+            log(f"! 나라장터(G2B) 실패: {e}")
 
     data = finalize(notices, educations)
     write_outputs(data)

@@ -10,3 +10,9 @@ data.js
 data/notices.json
 data/educations.json
 data/meta.json
+
+# 수집기 업로드 시크릿 (매일 자동 수집이 읽는 로컬 파일, 절대 커밋 금지)
+.upload_secret
+
+# 점검용 임시 산출물
+tmp/

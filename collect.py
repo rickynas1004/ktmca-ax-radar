@@ -10,6 +10,10 @@
   2) K-Startup(k-startup.go.kr)  공개 RSS + 상세 HTML
   3) 소상공인24(sbiz24.kr)  비로그인 JSON API (POST + 헤더 Origin-Method: GET)
   4) 기업마당(bizinfo.go.kr)  전체 목록 엑셀 + 상세 HTML + 첨부(HWPX/PDF) 본문 추출
+  5) 과기정통부·중기부 산하기관 게시판 (NIPA·NIA·KISA·KDATA·TIPA·비즈니스지원단·KIBO·
+     KODMA·협력재단·특구진흥재단·서울경제진흥원)
+  6) 테크노파크(TP) — 경기TP(gtp.or.kr·pms.gtp.or.kr)·서울TP·인천TP·충남TP·부산TP
+     사업공고·입찰공고·전문인력 모집공고 게시판
 
 산출물
   data/notices.json     공고 원본 정제 데이터
@@ -73,7 +77,8 @@ REFRESH = False
 VERBOSE = True
 WRITE_DATA_JS = True   # --no-data-js 로 끄면 data.js 를 만들지 않는다(인증 모드 전환 후 공개 사본 차단)
 START_TS = time.time()
-TIME_BUDGET = int(os.environ.get("RADAR_BUDGET", "260"))   # 초. 남은 시간이 없으면 새 상세 수집을 멈추고 지금까지 모은 것으로 저장한다.
+TIME_BUDGET = int(os.environ.get("RADAR_BUDGET", "900"))   # 초. 남은 시간이 없으면 새 상세 수집을 멈추고 지금까지 모은 것으로 저장한다.
+# 2026-11-29: TP 6개 수집원이 늘어 기본 예산을 260→900초로 늘렸다(콜드 실행 기준 약 6~8분).
 
 
 # ----------------------------------------------------------------------------
@@ -282,13 +287,21 @@ def parse_period_text(text: str, ref_iso: Optional[str] = None) -> Tuple[Optiona
 
 
 def title_deadline(title: str, ref_iso: Optional[str] = None) -> Optional[str]:
-    """제목의 '(~11.3 마감)'·'(11/24 마감)'·'(~5.16(목), 16시까지)' 에서 마감일만."""
-    if not title or not TITLE_DEADLINE_MARK_RE.search(title):
+    """제목의 '(~11.3 마감)'·'(11/24 마감)'·'(~26.12.31)' 에서 마감일만."""
+    if not title:
         return None
     try:
         ref = date.fromisoformat(ref_iso) if ref_iso else TODAY
     except ValueError:
         ref = TODAY
+    # '~26.12.31' 처럼 연도를 두 자리로 줄인 표기 (테크노파크 게시판에서 흔함)
+    m2 = re.search(r"[~∼〜]\s*(\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})(?![\d])", title)
+    if m2:
+        val = _resolve_ymd(2000 + int(m2.group(1)), int(m2.group(2)), int(m2.group(3)), ref)
+        if val:
+            return val
+    if not TITLE_DEADLINE_MARK_RE.search(title):
+        return None
     ds = dates_in_text(title, ref)
     return ds[-1] if ds else None
 
@@ -589,21 +602,21 @@ AX_RULES: List[Tuple[str, List[str]]] = [
 EXPERT_TITLE_RE = re.compile(
     r"(전문가|평가위원|심의위원|자문위원|자문단|자문역|위원단|예비위원|심사위원|심사단|평가단|"
     r"멘토(?!링)|컨설턴트|컨설팅\s*위원|강사|전문위원|인력풀|인력\s*pool|pool|고문|"
-    r"상담위원|지도위원|코디네이터|조사원|감리원|서포터즈|평가위원단|선정위원)")
+    r"상담\s?위원|지도\s?위원|코디네이터|조사원|감리원|서포터즈|평가\s?위원단|선정\s?위원)")
 # 제목에서 '모집·선정'의 대상이 전문가 개인임을 강하게 말하는 표현
 STRONG_EXPERT_RE = re.compile(
-    r"(평가위원|심의위원|자문위원|자문단|위원단|예비위원|심사위원|심사단|평가단|멘토단|"
+    r"(평가\s?위원|심의\s?위원|자문\s?위원|자문단|위원단|예비위원|심사\s?위원|심사단|평가단|멘토단|"
     r"컨설턴트\s*(?:모집|등록|공모|pool)|전문가\s*(?:모집|등록|공모|pool|풀|상시자문)|인력풀|"
     r"인력\s*pool|전문위원|상담위원|지도위원|코디네이터|조사원|감리원|고문\s*변호사|"
-    r"강사\s*(?:모집|단|pool)|위원\s*모집|위촉위원|선정위원|pool)")
+    r"강사\s*(?:모집|단|pool)|위원\s*모집|위촉\s?위원|선정\s?위원|pool)")
 # 전문가·위원 단어 바로 뒤에 '모집'이 와야 한다('참여기업 모집', '전문가 활용 지원'은 제외)
 RECRUIT_EXPERT_RE = re.compile(
-    r"(전문가|평가위원|심의위원|자문위원|자문단|위원단|예비위원|심사위원|심사단|평가단|"
+    r"(전문가|평가\s?위원|심의\s?위원|자문\s?위원|자문단|위원단|예비위원|심사\s?위원|심사단|평가단|"
     r"멘토(?!링)|컨설턴트|강사|전문위원|상담위원|조사원|고문|인력풀|pool)[^,。\n기업활용지원]{0,6}?"
     r"(모집|선정|공모|위촉|등록)")
 # 수행기관·법인을 실제로 모집·선정하는 제목만
 CORP_RECRUIT_RE = re.compile(
-    r"((?:수행기관|운영기관|공급기업|위탁기관|컨설팅기관|전문기관|운영사|감리기관|회계기관|지정기관|수탁기관)"
+    r"((?:수행기관|운영기관|공급기업|위탁기관|컨설팅기관|전문기관|운영사(?!업)|감리기관|회계기관|지정기관|수탁기관|정산기관|대행기관)"
     r"[^,。\n]{0,18}?(?:모집|선정|공모|공고))"
     r"|((?:운영\s*)?파트너(?:스|기관)?\s*(?:추가\s*)?(?:모집|선정|공고))"
     r"|(입찰\s*(?:공고|재공고)|용역\s*(?:입찰|계약|공고)|사업자\s*선정|운영자\s*선정|위탁\s*운영)")
@@ -621,7 +634,7 @@ CORP_BODY_RE = re.compile(
     r"(수행기관\s*(?:모집|선정|공모)|운영기관\s*(?:모집|선정|공모)|공급기업\s*(?:모집|선정)|"
     r"위탁기관\s*(?:모집|선정)|입찰공고|용역\s*입찰|사업자\s*선정|컨소시엄)")
 EXPERT_BODY_RE = re.compile(
-    r"(평가위원|심의위원|자문위원|자문단|위원단|예비위원|심사위원|심사단|평가단|멘토단|"
+    r"(평가\s?위원|심의\s?위원|자문\s?위원|자문단|위원단|예비위원|심사\s?위원|심사단|평가단|멘토단|"
     r"컨설턴트\s*(?:모집|등록|공모)|전문가\s*(?:모집|등록|공모|pool|풀)|인력풀|강사\s*(?:모집|pool)|전문위원)")
 
 CORP_KEYS = ["개인사업자", "사업자등록", "사업자 등록", "법인사업자", "상근", "전담",
@@ -1544,9 +1557,9 @@ def parse_bizinfo_detail(html_text: str, key: str) -> Dict[str, Any]:
 # 필요한 KOSME·혁신바우처(mssmiv)·IITP·SEMAS 는 제외했다.
 
 DETAIL_PRIORITY_RE = re.compile(
-    r"(전문가|평가위원|심의위원|자문|위원단|예비위원|심사|평가단|멘토|컨설턴트|강사|고문|"
+    r"(전문가|평가\s?위원|심의\s?위원|자문|위원단|예비위원|심사|평가단|멘토|컨설턴트|강사|고문|"
     r"상담위원|수행기관|운영기관|공급기업|위탁|용역|입찰|경영지도사|지도사|컨설팅|pool|"
-    r"AX|AI|인공지능|디지털|데이터|스마트|조사원)")
+    r"AX|AI|인공지능|디지털|데이터|스마트|조사원|위원\s*모집|위원\s*후보)")
 
 
 def region_text(html_text: str, start_markers: List[str], end_markers: List[str],
@@ -1556,13 +1569,19 @@ def region_text(html_text: str, start_markers: List[str], end_markers: List[str]
         i = html_text.find(sm)
         if i < 0:
             continue
-        i = html_text.rfind("<", 0, i) if html_text.rfind("<", 0, i) >= 0 else i   # 잘린 태그 복원
+        prev = html_text.rfind("<", 0, i)
+        if prev >= 0:
+            i = prev   # 잘린 태그 복원
         seg = html_text[i:]
         cut = len(seg)
         for em in end_markers:
             j = seg.find(em, 10)
             if 0 < j < cut:
                 cut = j
+        # 끝을 태그 중간에서자르면 '<ul' 같은 조각이 글로 남는다 → 태그 시작으로 되돌린다
+        prev_tag = seg.rfind("<", 0, cut)
+        if prev_tag > 0:
+            cut = prev_tag
         return strip_tags(seg[:cut])[:limit]
     return ""
 
@@ -2391,6 +2410,429 @@ def collect_sba(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]],
 
 
 # ----------------------------------------------------------------------------
+# 7) 테크노파크(TP) — 지역 테크노파크 사업공고·입찰·전문가 모집 게시판
+# ----------------------------------------------------------------------------
+# 2026-11-29 실측: 아래 5개 TP 는 목록·상세 모두 비로그인 GET(서버렌더 HTML)로
+# 받아진다. tp.or.kr 은 '사학연금공단' 사이트라 테크노파크가 아니어서 넣지 않았다
+# (한국테크노파크진흥회는 technopark.kr 이며 현재 404 — 확인 필요).
+#   · 경기TP  gtp.or.kr(공지사항·전문인력 모집공고) + pms.gtp.or.kr(지원사업 공고)
+#   · 서울TP seoultp.or.kr(기업지원공고·입찰공고)
+#   · 인천TP  itp.or.kr(지원사업·기관공고)
+#   · 충남TP  ctp.or.kr(사업공고·공지사항·입찰공고)
+#   · 부산TP  btp.or.kr(사업공고)
+
+def attachment_text(name: str, url: str, key: str, timeout: int = 30) -> str:
+    """첨부 PDF/HWPX/TXT 를 받아 본문 텍스트로. HWP(바이너리)는 변환 불가."""
+    low = (name or "").lower()
+    if not low.endswith((".pdf", ".hwpx", ".txt")):
+        return ""
+    ext = os.path.splitext(low)[1].lstrip(".")
+    data = http_get(url, cache_key=key, ext=ext, binary=True, timeout=timeout)
+    if not data:
+        return ""
+    txt = text_from_attachment(name, data)
+    # 표·이미지에서 같은 단어가 수십 번 반복돼 나오는 경우(예: "뿌리기업 뿌리기업 …")
+    txt = re.sub(r"(?:^|\s)([^\s]{1,12})(?:\s+\1){4,}", r" \1", txt)
+    return txt
+
+
+# --- 경기테크노파크 -----------------------------------------------------------
+GTP_PMS = "https://pms.gtp.or.kr/web/business/webBusinessList.do"
+GTP_PMS_VIEW = "https://pms.gtp.or.kr/web/business/webBusinessView.do"
+GTP_BBS_LIST = "https://www.gtp.or.kr/web/bbs/noticeList.jsp"
+GTP_BBS_VIEW = "https://www.gtp.or.kr/web/bbs/noticeView.jsp"
+GTP_BBS = [("anno", "공지사항", 2), ("expert", "전문인력 모집공고", 1)]
+
+
+def collect_gtp(notices, educations, fast: bool, pms_pages: int = 2,
+                detail_limit: int = 8) -> int:
+    log("  · 경기테크노파크 지원사업공고·공지·전문인력 모집 …")
+    added = 0
+
+    # (1) 지원사업 공고 — 목록 표에 접수기간(시작~마감)이 구조화되어 있다.
+    #     상세는 HWP 문서 뷰어가 HTML 로 박혀 있어 목록 정보만 쓴다.
+    for pg in range(1, (1 if fast else pms_pages) + 1):
+        h = http_get(f"{GTP_PMS}?pageUnit=50&page={pg}", cache_key=f"gtp_pms_{pg}")
+        if not h:
+            break
+        n_rows = 0
+        for row in re.split(r"<tr[^>]*>", h):
+            bm = re.search(r"fn_goView\('(\d+)'\)", row)
+            tm = re.search(r'title="([^"]*)"', row)
+            if not bm or not tm:
+                continue
+            cells = re.findall(r"<td[^>]*>([\s\S]*?)</td>", row)
+            if len(cells) < 6:
+                continue
+            title = html.unescape(tm.group(1)).strip()
+            if not title:
+                continue
+            kind = strip_tags(cells[2]).strip()
+            owner = strip_tags(cells[4]).strip()
+            period = strip_tags(cells[5]).strip()
+            ds = dates_in_text(period)
+            rec = _new_rec(
+                "gtp", "경기TP", "지원사업공고",
+                "경기테크노파크" + (f" · {owner}" if owner else ""),
+                title, f"{GTP_PMS_VIEW}?b_idx={bm.group(1)}", rid=f"gtp:pms:{bm.group(1)}",
+                start=ds[0] if len(ds) > 1 else None, end=ds[-1] if ds else None,
+                category=kind, deadline_text=period,
+                detailNote="경기TP 지원사업 목록 정보 · 사업내용·자격요건은 원문 확인")
+            if not ds and "마감" in period:
+                rec["statusText"] = "마감"
+            if add_notice(notices, educations, rec, ""):
+                added += 1
+            n_rows += 1
+        log(f"      지원사업공고 p{pg} {n_rows}건")
+        if n_rows < 10:
+            break
+        time.sleep(0.25)
+
+    # (2) 게시판: 공지사항(사업 공고·모집 안내 포함) / 전문인력 모집공고
+    for gubun, label, pages in GTP_BBS:
+        items: List[Dict[str, Any]] = []
+        for pg in range(1, (1 if fast else pages) + 1):
+            h = http_get(f"{GTP_BBS_LIST}?gubun={gubun}" + (f"&cPage={pg}" if pg > 1 else ""),
+                         cache_key=f"gtp_bbs_{gubun}_{pg}")
+            if not h:
+                break
+            for row in re.split(r'<tr class="tr">', h)[1:]:
+                m = re.search(r'noticeView\.jsp\?gubun=[a-z]+&cPage=\d+&no=(\d+)"[^>]*>\s*<span>([\s\S]*?)</span>', row)
+                if not m:
+                    continue
+                cells = re.findall(r"<td[^>]*>([\s\S]*?)</td>", row)
+                dm = re.search(r"<td>\s*<span>(20\d{2}-\d{2}-\d{2})</span>", row)
+                items.append({"no": m.group(1), "title": strip_tags(m.group(2)).strip(),
+                              "writer": strip_tags(cells[2]).strip() if len(cells) > 2 else "",
+                              "posted": dm.group(1) if dm else None})
+            time.sleep(0.2)
+        log(f"      {label} {len(items)}건")
+        limit = 6 if gubun == "expert" else (0 if fast else detail_limit)
+        targets = {it["no"] for it in pick_detail_targets(items, limit)} if limit else set()
+        for it in items:
+            body, atts = "", []
+            if it["no"] in targets and not over_budget():
+                d = http_get(f"{GTP_BBS_VIEW}?gubun={gubun}&no={it['no']}&cPage=1",
+                             cache_key=f"gtp_view_{gubun}_{it['no']}")
+                if d:
+                    bm = re.search(r'<div class="board_cont_box">([\s\S]*?)</div>\s*</div>', d)
+                    if bm:
+                        body = strip_tags(bm.group(1))
+                    tm = re.search(r'<p class="board_title">([\s\S]*?)</p>', d)
+                    if tm:
+                        it["title"] = strip_tags(tm.group(1)) or it["title"]
+                    atts = [{"name": strip_tags(nm).strip(),
+                             "url": urljoin("https://www.gtp.or.kr/", html.unescape(u))}
+                            for u, nm in re.findall(
+                                r'<a href="(/web/common/download\.jsp\?[^"]+)"[^>]*>([^<]+)</a>', d)][:5]
+                    best = ""
+                    for a in atts:
+                        if a["name"].lower().endswith((".pdf", ".hwpx")):
+                            t = attachment_text(a["name"], a["url"],
+                                                f"gtpfile_{gubun}_{it['no']}_{_stable_key(a['name'])}")
+                            if len(t) > len(best):
+                                best = t
+                            time.sleep(0.2)
+                    if best:
+                        body = (body + "\n" + best) if body else best
+                time.sleep(0.2)
+            rec = _new_rec("gtp", "경기TP", label, "경기테크노파크", it["title"],
+                           f"{GTP_BBS_VIEW}?gubun={gubun}&no={it['no']}",
+                           rid=f"gtp:{gubun}:{it['no']}", posted=it["posted"],
+                           contact=it["writer"], attachments=atts)
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- 서울테크노파크 -----------------------------------------------------------
+STP_BASE = "https://www.seoultp.or.kr"
+STP_BOARDS = [("nd19746", "기업지원공고"), ("nd26539", "입찰공고")]
+
+
+def collect_seoultp(notices, educations, fast: bool, pages: int = 2,
+                    detail_limit: int = 8) -> int:
+    log("  · 서울테크노파크 기업지원공고·입찰공고 …")
+    added = 0
+    for menu, label in STP_BOARDS:
+        items: List[Dict[str, Any]] = []
+        for pg in range(1, (1 if fast else pages) + 1):
+            h = http_get(f"{STP_BASE}/user/{menu}.do" + (f"?page={pg}" if pg > 1 else ""),
+                         cache_key=f"stp_{menu}_{pg}")
+            if not h:
+                break
+            for row in re.split(r"<tr>", h)[1:]:
+                m = re.search(r"goBoardView\('/user/nd\d+\.do','View','(\d+)'\);\">([\s\S]*?)</a>", row)
+                if not m:
+                    continue
+                dm = re.search(r"(20\d{2}\.\d{2}\.\d{2})", row)
+                title = strip_tags(m.group(2)).strip()
+                if not title:
+                    continue
+                items.append({"no": m.group(1), "title": title,
+                              "posted": smart_date(dm.group(1)) if dm else None})
+            time.sleep(0.2)
+        log(f"      {label} {len(items)}건")
+        targets = {it["no"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        for it in items:
+            body, atts = "", []
+            if it["no"] in targets and not over_budget():
+                d = http_get(f"{STP_BASE}/user/{menu}.do?View&boardNo={it['no']}",
+                             cache_key=f"stp_view_{menu}_{it['no']}")
+                if d:
+                    body = region_text(d, ['<div class="table-cont">'],
+                                       ['<th scope="row">첨부파일', 'class="downfile-list"', '<div class="paging">'])
+                    atts = [{"name": strip_tags(nm).strip(),
+                             "url": f"{STP_BASE}/common/attachfile/attachfileDownload.do?attachNo={ano}"}
+                            for ano, nm in re.findall(
+                                r"attachfileDownload\('/common/attachfile/attachfileDownload\.do','(\d+)'\)\">([\s\S]*?)</a>",
+                                d)][:6]
+                    best = ""
+                    for a in atts:
+                        if a["name"].lower().endswith(".pdf"):
+                            t = attachment_text(a["name"], a["url"],
+                                                f"stpfile_{it['no']}_{_stable_key(a['name'])}", timeout=40)
+                            if len(t) > len(best):
+                                best = t
+                            time.sleep(0.2)
+                    if best:
+                        body = (body + "\n" + best) if body else best
+                time.sleep(0.2)
+            rec = _new_rec("seoultp", "서울TP", label, "서울테크노파크", it["title"],
+                           f"{STP_BASE}/user/{menu}.do", rid=f"seoultp:{menu}:{it['no']}",
+                           posted=it["posted"], attachments=atts,
+                           detailNote="" if body else "본문이 이미지·첨부로만 게시됨 · 원문 확인")
+            rec["url"] = f"{STP_BASE}/user/{menu}.do?View&boardNo={it['no']}"
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- 인천테크노파크 -----------------------------------------------------------
+ITP_BASE = "https://www.itp.or.kr"
+ITP_BOARDS = [("13", "지원사업"), ("14", "기관공고")]
+
+
+def collect_itp(notices, educations, fast: bool, detail_limit: int = 8) -> int:
+    log("  · 인천테크노파크 지원사업·기관공고 …")
+    added = 0
+    for tmid, label in ITP_BOARDS:
+        h = http_get(f"{ITP_BASE}/intro.asp?tmid={tmid}", cache_key=f"itp_list_{tmid}")
+        if not h:
+            continue
+        items: List[Dict[str, Any]] = []
+        for row in re.split(r"<tr>", h)[1:]:
+            m = re.search(r"fncShow\('(\d+)'\)\">([\s\S]*?)</a>", row)
+            if not m:
+                continue
+            title = strip_tags(m.group(2)).strip()
+            if not title:
+                continue
+            km = re.search(r'<td class="subjectc">([^<]*)</td>', row)
+            dm = re.search(r'class="idWriteDateData">\s*(20\d{2}-\d{2}-\d{2})', row)
+            sm = re.search(r"alt='([^']+)'", row)
+            items.append({"seq": m.group(1), "title": title,
+                          "kind": strip_tags(km.group(1)).strip() if km else "",
+                          "posted": dm.group(1) if dm else None,
+                          "state": sm.group(1) if sm else ""})
+        log(f"      {label} {len(items)}건")
+        targets = {it["seq"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+        if not fast and len(items) <= 12:
+            targets = {it["seq"] for it in items}      # 목록이 짧은 기관은 전부 상세 확인
+        for it in items:
+            body, atts, end, deadline_text = "", [], None, ""
+            if it["seq"] in targets and not over_budget():
+                d = http_get(f"{ITP_BASE}/intro.asp?tmid={tmid}&seq={it['seq']}",
+                             cache_key=f"itp_view_{tmid}_{it['seq']}")
+                if d:
+                    body = region_text(d, ['<div class="editor">', '<div class="view_area">'],
+                                       ['<!--// editor', 'class="file_area"', 'id="reply"'])
+                    em = re.search(r"마감일\s*</strong>\s*:\s*(20\d{2}-\d{2}-\d{2})", d) or \
+                        re.search(r"<span>마감일</span>\s*</dt>\s*<dd class=\"vdd\">\s*(20\d{2}-\d{2}-\d{2})", d)
+                    if em:
+                        end = em.group(1)
+                        deadline_text = f"마감일 {end}"
+                    atts = [{"name": strip_tags(nm).strip(),
+                             "url": urljoin(ITP_BASE + "/", html.unescape(u))}
+                            for u, nm in re.findall(
+                                r'<a href="([^"]*(?:fileDown|download)[^"]*)"[^>]*>([^<]{2,120})</a>', d, re.I)][:5]
+                time.sleep(0.2)
+            rec = _new_rec("itp", "인천TP", label, "인천테크노파크" + (f" · {it['kind']}" if it["kind"] else ""),
+                           it["title"], f"{ITP_BASE}/intro.asp?tmid={tmid}&seq={it['seq']}",
+                           rid=f"itp:{tmid}:{it['seq']}", posted=it["posted"], end=end,
+                           deadline_text=deadline_text, category=it["kind"], attachments=atts,
+                           statusText=it["state"])
+            if add_notice(notices, educations, rec, body):
+                added += 1
+    return added
+
+
+# --- 충남테크노파크 -----------------------------------------------------------
+CTP_BASE = "https://www.ctp.or.kr"
+CTP_BOARDS = [("/business/data.do", "사업공고", "datadetail.do", True),
+              ("/community/notice.do", "공지사항", "noticedetail.do", False),
+              ("/community/bid.do", "입찰공고", "biddetail.do", False)]
+
+
+def collect_ctp(notices, educations, fast: bool) -> int:
+    log("  · 충남테크노파크 사업공고·공지사항·입찰공고 …")
+    added = 0
+    for path, label, detail, has_end in CTP_BOARDS:
+        h = http_get(CTP_BASE + path, cache_key="ctp_" + detail)
+        if not h:
+            continue
+        n = 0
+        for row in re.split(r"<tr>", h)[1:]:
+            m = re.search(re.escape(detail) + r"\?seq=(\d+)(?:&bc=\d+)?'[^>]*>([^<]+)</a>", row)
+            if not m:
+                continue
+            title = strip_tags(html.unescape(m.group(2))).strip()
+            if not title:
+                continue
+            end = None
+            if has_end:
+                em = re.search(r"<span class='cod1[^']*'>\s*(20\d{2}-\d{2}-\d{2})", row)
+                end = em.group(1) if em else None
+            dm = re.search(r"<li>\s*(20\d{2}-\d{2}-\d{2})\s*</li>", row) or \
+                re.search(r"(20\d{2}-\d{2}-\d{2})", row)
+            st = "마감" if "list-end" in row and not (end and end >= TODAY.isoformat()) else ""
+            rec = _new_rec("ctp", "충남TP", label, "충남테크노파크", title,
+                           f"{CTP_BASE}/community/{detail}?seq={m.group(1)}",
+                           rid=f"ctp:{detail}:{m.group(1)}",
+                           posted=dm.group(1) if dm else None, end=end,
+                           detailNote="충남TP 목록 정보 · 본문·자격요건은 원문/첨부 확인")
+            if st:
+                rec["statusText"] = st
+            if add_notice(notices, educations, rec, ""):
+                added += 1
+            n += 1
+        log(f"      {label} {n}건")
+        time.sleep(0.2)
+    return added
+
+
+# --- 부산테크노파크 -----------------------------------------------------------
+BTP_BOARD = "https://www.btp.or.kr/kor/CMS/Board/Board.do"
+
+
+def collect_btp(notices, educations, fast: bool, pages: int = 2,
+                detail_limit: int = 8) -> int:
+    log("  · 부산테크노파크 사업공고 …")
+    items: List[Dict[str, Any]] = []
+    for pg in range(1, (1 if fast else pages) + 1):
+        h = http_get(f"{BTP_BOARD}?mCode=MN013&page={pg}", cache_key=f"btp_biz_{pg}")
+        if not h:
+            break
+        found = 0
+        for row in re.split(r"<tr", h)[1:]:
+            m = re.search(r"mCode=MN013&(?:page=\d+&)?mode=view&mgr_seq=(\d+)&board_seq=(\d+)", row)
+            if not m:
+                continue
+            tm = re.search(r'<span class="titleHover">([\s\S]*?)</span>', row)
+            if not tm:
+                continue
+            pm = re.search(r'<td class="period">([\s\S]*?)</td>', row)
+            period = strip_tags(html.unescape(pm.group(1))) if pm else ""
+            ds = dates_in_text(period)
+            sm = re.search(r'<span class="status st\d">([^<]+)</span>', row)
+            dm = re.search(r'<td class="date">([\d\.]+)</td>', row)
+            items.append({"mgr": m.group(1), "seq": m.group(2),
+                          "title": strip_tags(html.unescape(tm.group(1))).strip(),
+                          "period": re.sub(r"\s+", " ", period).strip(),
+                          "start": ds[0] if len(ds) > 1 else None,
+                          "end": ds[-1] if ds else None,
+                          "state": strip_tags(sm.group(1)).strip() if sm else "",
+                          "posted": smart_date(dm.group(1)) if dm else None})
+            found += 1
+        log(f"      사업공고 p{pg} {found}건")
+        if found < 10:
+            break
+        time.sleep(0.2)
+
+    targets = {it["seq"] for it in ([] if fast else pick_detail_targets(items, detail_limit))}
+    added = 0
+    for it in items:
+        body = ""
+        if it["seq"] in targets and not over_budget():
+            d = http_get(f"{BTP_BOARD}?mCode=MN013&mode=view&mgr_seq={it['mgr']}&board_seq={it['seq']}",
+                         cache_key=f"btp_view_{it['seq']}")
+            if d:
+                parts: List[str] = []
+                for lm in re.finditer(r'<li>\s*<span class="tit[^"]*">([^<]*)</span>([\s\S]*?)</li>', d):
+                    label = strip_tags(lm.group(1)).strip()
+                    val = strip_tags(lm.group(2)).strip()
+                    if label and val:
+                        parts.append(f"{label}: {val}")
+                intro = region_text(d, ['<div class="txt-box">'], ['<div class="biz-date"'])
+                if intro:
+                    parts.insert(0, intro)
+                body = "\n".join(parts)
+            time.sleep(0.2)
+        rec = _new_rec("btp", "부산TP", "사업공고", "부산테크노파크", it["title"],
+                       f"{BTP_BOARD}?mCode=MN013&mode=view&mgr_seq={it['mgr']}&board_seq={it['seq']}",
+                       rid=f"btp:{it['seq']}", posted=it["posted"],
+                       start=it["start"], end=it["end"], deadline_text=it["period"],
+                       statusText=it["state"])
+        if add_notice(notices, educations, rec, body):
+            added += 1
+    return added
+
+
+# --- 한국테크노파크진흥회 「테크노파크 알림소식 > 사업공고」(전국 TP 링크보드) ---
+# 전국 19개 TP 사업공고를 한 게시판에 모아 원문 링크로 연결한다(2026-11-29 실측: 1,172건).
+# 아래 개별 5개 TP 는 입찰·전문인력 모집공고까지 보지만, 이 링크보드로 나머지 지역
+# (강원·경남·대구·제주·광주·전북·경북·울산·충북·세종·대전·전남·경기대진 등)을 채운다.
+# 개별 수집 중인 TP 공고는 링크보드에서 건너뛰어 중복을 만들지 않는다.
+KTPA_LINKBOARD = "https://www.technopark.or.kr/www/linkBoard/list.do?mid=1012&type=P"
+TP_COVERED_HOSTS = ("gtp.or.kr", "seoultp.or.kr", "itp.or.kr", "ctp.or.kr", "btp.or.kr")
+
+
+def collect_ktpa(notices, educations, fast: bool, pages: int = 3) -> int:
+    log("  · 한국테크노파크진흥회 전국 TP 사업공고 링크보드 …")
+    added = 0
+    prioritized = 0
+    stop_before = (TODAY - timedelta(days=45)).isoformat()
+    for pg in range(1, (1 if fast else pages) + 1):
+        url = KTPA_LINKBOARD + (f"&pageNo={pg}" if pg > 1 else "")
+        h = http_get(url, cache_key=f"ktpa_link_{pg}")
+        if not h:
+            break
+        rows = re.findall(
+            r"<tr>\s*<td>(\d+)</td>\s*<td>([^<]*)</td>\s*<td class=\"tal\">[\s\S]*?"
+            r"<a href=\"([^\"]+)\"[^>]*>([\s\S]*?)</a>[\s\S]*?<td>(\d{4}-\d{2}-\d{2})</td>",
+            h)
+        if not rows:
+            break
+        oldest = "9999-99-99"
+        for num, region, href, raw_title, posted in rows:
+            title = strip_tags(html.unescape(raw_title)).strip()
+            if not title:
+                continue
+            oldest = min(oldest, posted)
+            host = urlparse(href).netloc.replace("www.", "")
+            if any(host.endswith(x) for x in TP_COVERED_HOSTS):
+                continue        # 개별 수집기가 이미 가져가는 TP
+            rec = _new_rec("ktpa", "전국TP(진흥회)", "사업공고",
+                           "한국테크노파크진흥회 · " + (region or "지역미상"),
+                           title, html.unescape(href), rid=f"ktpa:{num}", posted=posted,
+                           detailNote="전국 TP 사업공고 링크보드 · 상세는 원문 확인")
+            # 전문가·평가위원·용역 공고는 원문 페이지에서 ‘접수기간’ 표기를 찾아 마감일을 살핀다
+            if DETAIL_PRIORITY_RE.search(title) and prioritized < 4 and not over_budget():
+                prioritized += 1
+                d0 = http_get(rec["url"], cache_key=f"ktpa_view_{num}")
+                if d0:
+                    resolve_deadline(rec, strip_tags(d0))
+                time.sleep(0.2)
+            if add_notice(notices, educations, rec, ""):
+                added += 1
+        log(f"      링크보드 p{pg} {len(rows)}건 (최저 등록일 {oldest})")
+        if oldest < stop_before:
+            break
+        time.sleep(0.25)
+    return added
+
+
+# ----------------------------------------------------------------------------
 # 마무리: D-day, 정렬, 통계, 출력
 # ----------------------------------------------------------------------------
 STALE_CUTOFF = "2026-07-01"          # 2026년 상반기 이전 공고
@@ -2411,7 +2853,8 @@ def is_stale_notice(n: Dict[str, Any]) -> bool:
         return False
     if not n.get("applyEnd"):
         posted = n.get("postedAt")
-        if posted and posted < STALE_CUTOFF:
+        cutoff = max(STALE_CUTOFF, (TODAY - timedelta(days=60)).isoformat())
+        if posted and posted < cutoff:
             return True
     return False
 
@@ -2440,6 +2883,10 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
         d = dday(n.get("applyEnd"))
         n["dday"] = d
         n["closed"] = bool(d is not None and d < 0) or is_stale_notice(n)
+        # 기관 게시판이 알려주는 진행상태(마감/종료)도 마감으로 본다.
+        st = str(n.get("statusText") or "")
+        if st and re.search(r"(마감|종료|마감됨)", st) and "진행" not in st:
+            n["closed"] = True
         if n["closed"]:
             n["ddayLabel"] = "마감"
         elif d is None:
@@ -2487,13 +2934,26 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
     NOT_NOTICE_RE = re.compile(
         r"(점검(\s*(안내|사전))|사칭|시스템\s*작업|서비스\s*(중단|일시)|업무협약|\bMoU\b|"
         r"개최\s*안내|개최안내|보도자료|등산대회|골프대회|공개검증|신년사|송년)|"
-        r"(창립\s*\d+\s*주년)")
+        r"(창립\s*\d+\s*주년)|"
+        r"((?:선정|평가|심사)\s*결과|수의계약\s*공개|입찰\s*결과|공모전\s*(?:결과|수상))|"
+        r"((?:지역|동향)\s*브리프|뉴스레터|보안\s*대응\s*수칙)")
 
     before2 = len(notices)
     notices = [x for x in notices
                if not ((not x.get("closed")) and not x.get("applyEnd")
                        and NOT_NOTICE_RE.search(str(x.get("title") or "")))]
     log(f"  · 모집·공고가 아닌 운영·행사 안내 {before2 - len(notices)}건 제외")
+
+    # 선정·평가 결과, 낙찰·합격자 발표는 모집 공고가 아니므로 날짜가 있어도 뺀다.
+    RESULT_RE = re.compile(
+        r"((?:선정|평가|심사)\s*(?:결과|평가\s*결과)|결과\s*(?:안내|공고|발표)|합격자\s*(?:발표|안내)|"
+        r"입찰\s*결과|낙찰\s*(?:자|결과)?\s*(?:공고|발표)|개찰\s*결과)")
+    before3 = len(notices)
+    notices = [x for x in notices
+               if not (RESULT_RE.search(str(x.get("title") or ""))
+                       and not re.search(r"(모집|공모|공고\s*중|신청\s*접수)", str(x.get("title") or "")))]
+    if before3 != len(notices):
+        log(f"  · 선정·평가 결과 안내 {before3 - len(notices)}건 제외")
 
     # 같은 출처에 같은 제목으로 두 번 올라온 건(사업신청 표 + 공지사항 등)은
     # 마감일·본문이 있는 쪽 하나만 남긴다.
@@ -2593,6 +3053,19 @@ def finalize(notices: List[Dict[str, Any]], educations: List[Dict[str, Any]]) ->
             {"name": "서울경제진흥원(SBA)", "url": "https://www.sba.seoul.kr/Pages/BusinessApply/OngoingList.aspx",
              "note": "사업신청(접수중·전체사업 접수일정 표) + 공지사항 목록·본문 JSON API. "
                      "입찰공고 게시판은 2022년 이후 운영 중단(계약정보시스템·나라장터로 이전)"},
+            {"name": "경기테크노파크", "url": "https://www.gtp.or.kr/web/bbs/noticeList.jsp?gubun=expert",
+             "note": "공지사항·전문인력 모집공고 게시판 + 지원사업 공고(pms.gtp.or.kr, 접수기간 필드)"},
+            {"name": "서울테크노파크", "url": "https://www.seoultp.or.kr/user/nd19746.do",
+             "note": "기업지원공고·입찰공고 게시판(상세 본문·PDF 첨부에서 자격요건 추출)"},
+            {"name": "인천테크노파크", "url": "https://www.itp.or.kr/intro.asp?tmid=14",
+             "note": "지원사업·기관공고 게시판(입찰·평가위원 모집, 마감일 필드)"},
+            {"name": "충남테크노파크", "url": "https://www.ctp.or.kr/business/data.do",
+             "note": "사업공고(마감일 필드)·공지사항·입찰공고 게시판"},
+            {"name": "부산테크노파크", "url": "https://www.btp.or.kr/kor/CMS/Board/Board.do?mCode=MN013",
+             "note": "사업공고(접수기간·진행상태 필드, 상세 본문 파싱)"},
+            {"name": "전국TP(한국테크노파크진흥회)", "url": "https://www.technopark.or.kr/www/linkBoard/list.do?mid=1012&type=P",
+             "note": "전국 19개 테크노파크 사업공고를 모은 링크보드(1,172건) — 원문 TP 사이트로 연결. "
+                     "개별 수집 중인 경기·서울·인천·충남·부산TP는 중복 제외"},
         ],
         "license": "공공저작물 출처표시(기업마당·K-Startup·소상공인24). 각 공고 원문 링크를 함께 표시합니다. "
                    "요약·태그는 자동 분류이며 최종 판단은 원문 확인이 필요합니다.",
@@ -2684,7 +3157,11 @@ def main() -> None:
     ap.add_argument("--sanha-pages", type=int, default=2, help="산하기관 게시판 페이지 수")
     ap.add_argument("--sanha-detail", type=int, default=14, help="산하기관 상세 수집 건수(기관당)")
     ap.add_argument("--sba-detail", type=int, default=30, help="서울경제진흥원 공지 상세 수집 건수")
+    ap.add_argument("--tp-pages", type=int, default=2, help="테크노파크 게시판 페이지 수")
+    ap.add_argument("--tp-detail", type=int, default=8, help="테크노파크 게시판별 상세 수집 건수")
     ap.add_argument("--no-sanha", action="store_true", help="산하기관 수집 생략")
+    ap.add_argument("--no-tp", action="store_true", help="테크노파크(경기·서울·인천·충남·부산TP) 수집 생략")
+    ap.add_argument("--tp-only", action="store_true", help="테크노파크만 수집 (로컬 점검용)")
     ap.add_argument("--upload-url", default=os.environ.get("RADAR_UPLOAD_URL", ""),
                     help="수집 후 업로드할 Worker 주소 (예: https://kmtca-radar-api.xxx.workers.dev/api/admin/notices)")
     ap.add_argument("--upload-secret", default=os.environ.get("RADAR_UPLOAD_SECRET", ""),
@@ -2701,7 +3178,7 @@ def main() -> None:
 
     log(f"■ 수집 시작 {datetime.now():%Y-%m-%d %H:%M:%S}  (fast={args.fast})")
 
-    if not args.no_sanha:
+    if not args.no_sanha and not args.tp_only:
         sanha = [
             ("NIPA", lambda: collect_nipa(notices, educations, args.fast, args.sanha_pages + 1, args.sanha_detail)),
             ("NIA", lambda: collect_nia(notices, educations, args.fast, args.sanha_pages, args.sanha_detail)),
@@ -2723,6 +3200,38 @@ def main() -> None:
                 log(f"    → {name} {fn()}건")
             except Exception as e:
                 log(f"! {name} 실패: {e}")
+
+    if not args.no_tp:
+        tps = [
+            ("경기TP", lambda: collect_gtp(notices, educations, args.fast, args.tp_pages, args.tp_detail)),
+            ("서울TP", lambda: collect_seoultp(notices, educations, args.fast, args.tp_pages, args.tp_detail)),
+            ("인천TP", lambda: collect_itp(notices, educations, args.fast, args.tp_detail)),
+            ("층남TP", lambda: collect_ctp(notices, educations, args.fast)),
+            ("부산TP", lambda: collect_btp(notices, educations, args.fast, args.tp_pages, args.tp_detail)),
+            ("전국TP", lambda: collect_ktpa(notices, educations, args.fast, args.tp_pages)),
+        ]
+        for name, fn in tps:
+            if over_budget():
+                log(f"    … 시간 예산 도달 — TP {name} 부터는 다음 실행에서")
+                break
+            try:
+                log(f"    → TP {name} {fn()}건")
+            except Exception as e:
+                log(f"! TP {name} 실패: {e}")
+
+    if args.tp_only:
+        # 로컬 점검용 — 운영 데이터 파일(data/notices.json·data.js)을 덮어쓰지 않는다.
+        data = finalize(notices, educations)
+        out = os.path.join(BASE_DIR, "tmp", "tp_only_test.json")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        s = data["meta"]["stats"]
+        log("■ TP 점검 수집 완료")
+        log(f"   전체 {s['total']}건 | 출처별 {s['bySource']}")
+        log(f"   전문가모집 {s['expert']} · 수행기관·법인 {s['corp']} · 진행(마감일) {s['openDated']} · 마감 {s['closed']}")
+        log(f"   결과 파일: {out}")
+        return
 
     try:
         c = collect_kmtca(notices, educations, args.fast, args.kmtca_pages)

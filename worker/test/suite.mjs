@@ -415,14 +415,14 @@ export async function runSuite(call, opts = {}) {
 
     // 가입: 이메일 필수
     status('register: 이메일 없음 → 400', await call('POST', '/api/register', {
-      body: { username: 'noemail', displayName: '이메일없음', password: 'noemail-pass-1234' },
+      body: { username: 'noemail', displayName: '이메일없음', password: 'noemail-pass-1234', privacyAgreed: true },
     }), 400);
     status('register: 잘못된 이메일 → 400', await call('POST', '/api/register', {
-      body: { username: 'noemail', displayName: '이메일없음', email: 'not-an-email', password: 'noemail-pass-1234' },
+      body: { username: 'noemail', displayName: '이메일없음', email: 'not-an-email', password: 'noemail-pass-1234', privacyAgreed: true },
     }), 400);
 
     const reg = await call('POST', '/api/register', {
-      body: { username: 'sora', displayName: '김소라', email: '  Sora@Example.COM ', password: 'sora-pass-1234' },
+      body: { username: 'sora', displayName: '김소라', email: '  Sora@Example.COM ', password: 'sora-pass-1234', privacyAgreed: true, ageOver14: true },
     });
     status('register: 이메일 포함 가입 → 201', reg, 201);
     eq('register: 이메일 소문자 정규화', reg.data.user.email, 'sora@example.com');
@@ -430,7 +430,7 @@ export async function runSuite(call, opts = {}) {
     state.soraToken = reg.data.token;
 
     status('register: 같은 이메일(대소문자 다름) → 409', await call('POST', '/api/register', {
-      body: { username: 'sora2', displayName: '김소라2', email: 'SORA@example.com', password: 'sora2-pass-1234' },
+      body: { username: 'sora2', displayName: '김소라2', email: 'SORA@example.com', password: 'sora2-pass-1234', privacyAgreed: true },
     }), 409);
 
     // 아이디 찾기
@@ -618,7 +618,7 @@ export async function runSuite(call, opts = {}) {
     // 인증코드 시도 횟수 제한 (5회)
     if (opts.mailTest) {
       const reg2 = await call('POST', '/api/register', {
-        body: { username: 'han', displayName: '한지훈', email: 'han@example.com', password: 'han-pass-1234' },
+        body: { username: 'han', displayName: '한지훈', email: 'han@example.com', password: 'han-pass-1234', privacyAgreed: true },
       });
       status('register: 두 번째 사용자 → 201', reg2, 201);
       await call('POST', '/api/forgot-password', { body: { username: 'han', email: 'han@example.com' } });
@@ -642,7 +642,7 @@ export async function runSuite(call, opts = {}) {
 
       // 메일 폭탄 방지 — 같은 사용자에게 5회 넘게 요청하면 429
       const rl = await call('POST', '/api/register', {
-        body: { username: 'ratelimit', displayName: '제한시험', email: 'rl@example.com', password: 'rl-pass-1234' },
+        body: { username: 'ratelimit', displayName: '제한시험', email: 'rl@example.com', password: 'rl-pass-1234', privacyAgreed: true },
       });
       status('register: 요청제한 시험 사용자 → 201', rl, 201);
       let rlLast = null;
@@ -658,6 +658,101 @@ export async function runSuite(call, opts = {}) {
     if (!opts.mailTest) {
       status('outbox: 테스트 모드 아님 → 404', await call('GET', '/api/_mail/outbox'), 404);
     }
+  }
+
+  /* ---------- 14. 개인정보 동의 · 본인 회원 탈퇴(즉시 파기) ---------- */
+  {
+    const readMail14 = opts.readMail || (async () => []);
+
+    // ① 동의 없이 가입하면 막히고 계정도 만들어지지 않는다
+    const noConsent = await call('POST', '/api/register', {
+      body: { username: 'nodagree', displayName: '동의없음', email: 'nodagree@example.com', password: 'nodagree-pass-1234' },
+    });
+    status('register: 개인정보 동의 없음 → 400', noConsent, 400);
+    eq('register: 동의 없음 오류코드', noConsent.data.error, 'privacy_consent_required');
+    status('register: 동의 없음 → 계정 미생성(로그인 401)', await call('POST', '/api/login', {
+      body: { username: 'nodagree', password: 'nodagree-pass-1234' },
+    }), 401);
+
+    // ② 만 14세 미만으로 밝히면 거부
+    const kid = await call('POST', '/api/register', {
+      body: { username: 'kid14', displayName: '어린이', email: 'kid14@example.com', password: 'kid14-pass-1234', privacyAgreed: true, ageOver14: false },
+    });
+    status('register: ageOver14=false → 400', kid, 400);
+    eq('register: 14세 미만 오류코드', kid.data.error, 'age_restricted');
+
+    // ③ 동의하면 가입되고 동의 사실·시각이 사용자 레코드에 남는다
+    const reg = await call('POST', '/api/register', {
+      body: { username: 'byeuser', displayName: '탈퇴할사람', email: 'bye@example.com', password: 'bye-pass-1234', privacyAgreed: true, ageOver14: true },
+    });
+    status('register: 동의 후 가입 → 201', reg, 201);
+    eq('register: privacyAgreed 저장', reg.data.user.privacyAgreed, true);
+    ok('register: privacyAgreedAt 기록', /^\d{4}-\d{2}-\d{2}T/.test(String(reg.data.user.privacyAgreedAt || '')),
+      String(reg.data.user.privacyAgreedAt));
+    const byeToken = reg.data.token;
+    const me = await call('GET', '/api/me', { headers: bearer(byeToken) });
+    eq('me: 동의 시각 유지', me.data.user.privacyAgreedAt, reg.data.user.privacyAgreedAt);
+
+    // ④ 탈퇴 확인 — 비밀번호 없음/틀림 → 400, 계정 유지
+    const noPw = await call('DELETE', '/api/me', { headers: bearer(byeToken), body: {} });
+    status('탈퇴: 비밀번호 없음 → 400', noPw, 400);
+    eq('탈퇴: 비밀번호 없음 오류코드', noPw.data.error, 'missing_current_password');
+    status('탈퇴: 비밀번호 틀림 → 400', await call('DELETE', '/api/me', {
+      headers: bearer(byeToken), body: { currentPassword: 'wrong-pass-0000' },
+    }), 400);
+    status('탈퇴: 틀린 비번 후 계정 유지', await call('GET', '/api/me', { headers: bearer(byeToken) }), 200);
+    status('탈퇴: 토큰 없이 호출 → 401', await call('DELETE', '/api/me', {
+      body: { currentPassword: 'bye-pass-1234' },
+    }), 401);
+
+    // ⑤ 본인 확인 후 탈퇴 → 즉시 삭제, 기존 토큰·재로그인 불가
+    const beforeDel = (await readMail14('bye@example.com')).length;
+    const del = await call('DELETE', '/api/me', { headers: bearer(byeToken), body: { currentPassword: 'bye-pass-1234' } });
+    status('탈퇴: 본인 확인 후 삭제 → 200', del, 200);
+    eq('탈퇴: 삭제된 아이디 응답', del.data.deleted, 'byeuser');
+    ok('탈퇴: purgedAt 기록', /^\d{4}-\d{2}-\d{2}T/.test(String(del.data.purgedAt || '')), String(del.data.purgedAt));
+    status('탈퇴: 기존 토큰 무효 → 401', await call('GET', '/api/me', { headers: bearer(byeToken) }), 401);
+    status('탈퇴: 재로그인 불가 → 401', await call('POST', '/api/login', {
+      body: { username: 'byeuser', password: 'bye-pass-1234' },
+    }), 401);
+
+    // ⑥ 이메일 인덱스까지 지워져 같은 이메일로 다시 가입할 수 있다
+    const reuse = await call('POST', '/api/register', {
+      body: { username: 'byeuser2', displayName: '이메일재사용', email: 'bye@example.com', password: 'bye2-pass-1234', privacyAgreed: true },
+    });
+    status('탈퇴: 같은 이메일로 재가입 → 201', reuse, 201);
+
+    // ⑦ POST /api/me/delete 별칭도 같은 동작
+    const del2 = await call('POST', '/api/me/delete', {
+      headers: bearer(reuse.data.token), body: { currentPassword: 'bye2-pass-1234' },
+    });
+    status('탈퇴: POST /api/me/delete 별칭 → 200', del2, 200);
+    status('탈퇴: 별칭 삭제 후 로그인 401', await call('POST', '/api/login', {
+      body: { username: 'byeuser2', password: 'bye2-pass-1234' },
+    }), 401);
+
+    // ⑧ 탈퇴한 계정의 이메일로는 아이디 안내 메일이 나가지 않는다(인덱스 정리 확인)
+    if (opts.mailTest) {
+      const afterDel = (await readMail14('bye@example.com')).length;
+      await call('POST', '/api/find-id', { body: { email: 'bye@example.com' } });
+      ok('탈퇴: 이메일 인덱스 정리(안내 메일 없음)',
+        (await readMail14('bye@example.com')).length === afterDel, `${beforeDel} → ${afterDel}`);
+    }
+
+    // ⑨ 관리자 사용자 목록에서도 사라진다
+    const list = await call('GET', '/api/admin/users', { headers: bearer(state.adminToken) });
+    status('탈퇴: 관리자 목록 조회 → 200', list, 200);
+    const names = (list.data.users || []).map(u => u.username);
+    ok('탈퇴: 목록에 탈퇴 계정 없음',
+      !names.includes('byeuser') && !names.includes('byeuser2'), names.join(','));
+
+    // ⑩ 마지막 관리자는 탈퇴 제한(서비스 잠금 방지)
+    const adminDel = await call('DELETE', '/api/me', {
+      headers: bearer(state.adminToken), body: { currentPassword: 'new-boss-1234' },
+    });
+    status('탈퇴: 마지막 관리자 → 400', adminDel, 400);
+    eq('탈퇴: 마지막 관리자 오류코드', adminDel.data.error, 'last_admin');
+    status('탈퇴: 관리자 계정 유지', await call('GET', '/api/me', { headers: bearer(state.adminToken) }), 200);
   }
 
   console.log(`\n=== ${results.length - failures}/${results.length} 통과 ===`);

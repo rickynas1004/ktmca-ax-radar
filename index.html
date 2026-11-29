@@ -266,6 +266,36 @@
   .mini.danger{color:var(--red);border-color:#fecaca}
   .mini + .mini{margin-left:4px}
 
+  /* ---------- 개인정보 동의 · 처리방침 · 회원 탈퇴 ---------- */
+  .consent{margin:2px 0 12px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;padding:10px 12px}
+  .consent .c-sum{margin:0 0 9px;font-size:11.3px;color:#64748b;line-height:1.65}
+  .consent .c-sum b{color:var(--ink-2)}
+  .consent label.c-row{display:flex;align-items:flex-start;gap:7px;margin:0 0 7px;font-size:12px;font-weight:700;color:var(--ink-2);line-height:1.5}
+  .consent label.c-row:last-child{margin-bottom:0}
+  .consent input[type=checkbox]{width:16px;height:16px;margin:1px 0 0;flex:none;accent-color:var(--teal)}
+  .consent .req{color:var(--red);font-weight:800}
+  .linkish{color:var(--blue);font-weight:700;text-decoration:underline;font-size:inherit;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+  .policy .updated{font-size:11px;color:#94a3b8;margin:0 0 4px}
+  .policy h4{margin:14px 0 5px;font-size:13px;color:var(--navy)}
+  .policy p,.policy li{font-size:12.2px;color:var(--ink-2);line-height:1.7}
+  .policy ul{padding-left:17px;margin:5px 0}
+  .policy table{width:100%;border-collapse:collapse;font-size:11.8px;margin:6px 0}
+  .policy th,.policy td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;color:var(--ink-2)}
+  .policy th{background:#f8fafc;font-weight:700;color:var(--navy)}
+  .modal .inner.policy-wrap{max-width:660px}
+  /* 로그인 게이트(z-index 200) 위에서도 열려야 하므로 처리방침 모달은 더 위에 둔다 */
+  #privacyModal{z-index:300}
+  .danger-zone{margin-top:16px;border-top:1px dashed #e2e8f0;padding-top:14px}
+  .danger-zone h4{margin:0 0 4px;font-size:13px;color:#b91c1c}
+  .danger-zone p{margin:0 0 10px;font-size:11.5px;color:var(--muted);line-height:1.6}
+  .danger-zone label{display:block;margin-bottom:9px;font-size:12px;font-weight:700;color:var(--ink-2)}
+  .danger-zone input{width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;font-family:inherit}
+  .danger-zone input:focus{outline:none;border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.14)}
+  .danger-zone .actions{display:flex;gap:8px;margin-top:4px}
+  .danger-zone .actions .btn{flex:1}
+  .btn.danger{background:var(--red);color:#fff}
+  .btn.danger[disabled]{opacity:.6}
+
   footer{padding:26px 0 34px;text-align:center;font-size:11px;color:#94a3b8;line-height:1.7}
 
   .toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);background:#0f172a;color:#fff;
@@ -376,6 +406,7 @@
     <div>공공데이터 출처: 기업마당(중소벤처기업부) · K-Startup(창업진흥원) · 소상공인24(소상공인시장진흥공단) · 한국경영기술지도사회</div>
     <div>산하기관 게시판: NIPA · NIA · KISA · KDATA · TIPA · 비즈니스지원단 · KIBO · KODMA · 대·중소기업·농어업협력재단 · 연구개발특구진흥재단 · 서울경제진흥원(SBA)</div>
     <div>공공저작물 출처표시 · 각 공고의 원문 링크를 함께 제공하며, 요약·태그는 자동 분류입니다. 최종 판단은 원문 확인이 필요합니다.</div>
+    <div style="margin-top:8px"><button type="button" class="linkish" id="footPrivacy">개인정보 처리방침</button> · <button type="button" class="linkish" id="footProfile">내 정보·회원 탈퇴</button></div>
   </footer>
 </main>
 
@@ -424,10 +455,19 @@
 
     <form id="registerForm" autocomplete="on" hidden>
       <label for="regId">아이디 (영문 소문자·숫자·_·- 3~24자)<input id="regId" name="username" autocapitalize="none" autocorrect="off" autocomplete="username" required minlength="3" maxlength="24" pattern="[a-z0-9][a-z0-9_\-]{2,23}" /></label>
-      <label for="regName">이름 (표시명)<input id="regName" name="displayName" maxlength="30" autocomplete="name" required /></label>
+      <label for="regName">이름 (또는 별명)<input id="regName" name="displayName" maxlength="30" autocomplete="nickname" required /></label>
       <label for="regEmail">이메일 (아이디·비밀번호 찾기에 사용)<input id="regEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required /></label>
       <label for="regPw">비밀번호 (8자 이상)<input id="regPw" name="new-password" type="password" autocomplete="new-password" required minlength="8" /></label>
       <label for="regPw2">비밀번호 확인<input id="regPw2" name="confirm-password" type="password" autocomplete="new-password" required minlength="8" /></label>
+      <div class="consent" id="regConsent">
+        <p class="c-sum"><b>개인정보 수집·이용 안내</b><br>
+          · 수집 항목: 아이디, 이름 또는 별명, 이메일, 비밀번호(암호화 저장)<br>
+          · 수집·이용 목적: 로그인 인증, 아이디·비밀번호 찾기, 서비스 이용<br>
+          · 보유·이용 기간: 회원 탈퇴 시까지 (탈퇴하면 즉시 파기)<br>
+          <button type="button" class="linkish" id="regPrivacyOpen">처리방침 전문 보기</button></p>
+        <label class="c-row"><input type="checkbox" id="regAge14" /><span><span class="req">[필수]</span> 만 14세 이상입니다.</span></label>
+        <label class="c-row"><input type="checkbox" id="regPrivacy" /><span><span class="req">[필수]</span> 개인정보 수집·이용에 동의합니다.</span></label>
+      </div>
       <button class="btn primary" id="registerBtn" type="submit">가입하기</button>
       <div class="gate-err" id="registerErr" hidden></div>
     </form>
@@ -469,6 +509,7 @@
       <button class="gate-back" type="button" id="recoverBack">← 로그인으로 돌아가기</button>
     </div>
 
+    <p class="gate-foot"><button type="button" class="linkish" id="lnkPrivacy">개인정보 처리방침</button></p>
     <p class="gate-foot">가입하면 바로 이용할 수 있습니다. 초기 비밀번호를 받은 사용자는 로그인 후 <b>내 정보 수정</b>에서 바꿀 수 있습니다.</p>
   </div>
 </div>
@@ -489,6 +530,80 @@
       <div class="form-err" id="pfErr" hidden></div>
       <div class="actions"><button class="btn primary" id="pfSubmit" type="submit">저장</button></div>
     </form>
+    <p class="gate-foot" style="margin-top:12px"><button type="button" class="linkish" id="profilePrivacy">개인정보 처리방침</button></p>
+
+    <!-- 본인 회원 탈퇴 (개인정보 즉시 파기) -->
+    <div class="danger-zone" id="dangerZone">
+      <h4>회원 탈퇴</h4>
+      <p>탈퇴하면 계정과 개인정보(아이디·이름·이메일)가 <b>즉시 영구 삭제</b>되고 되돌릴 수 없습니다. 아이디·이메일은 다른 사람이 다시 가입해 쓸 수 있게 됩니다.</p>
+      <label>탈퇴 확인 — 현재 비밀번호<input type="password" id="delPw" autocomplete="current-password" /></label>
+      <label>아래에 <b>탈퇴합니다</b> 를 그대로 입력해 주세요<input id="delConfirm" autocomplete="off" placeholder="탈퇴합니다" /></label>
+      <div class="form-err" id="delErr" hidden></div>
+      <div class="actions"><button class="btn danger" id="delSubmit" type="button">회원 탈퇴</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 개인정보 처리방침 (로그인 화면·앱 내부 어디서든 열람) -->
+<div class="modal" id="privacyModal">
+  <div class="inner policy-wrap">
+    <button class="icon-btn close" id="privacyClose" type="button">✕</button>
+    <h3>개인정보 처리방침</h3>
+    <p class="updated">시행일 2026년 11월 29일 · 버전 1.0</p>
+    <div class="policy">
+      <p>한국경영기술지도사 정보 레이더(이하 “앱”. 주소 https://ktmc-info-radar.pages.dev)는 「개인정보 보호법」에 따라 이용자의 개인정보를 수집·이용하고 아래와 같이 보호합니다.</p>
+
+      <h4>1. 수집하는 개인정보 항목</h4>
+      <table>
+        <tr><th>구분</th><th>항목</th></tr>
+        <tr><td>회원가입 시</td><td>아이디, 이름 또는 별명(실명이 아니어도 됨), 이메일, 비밀번호</td></tr>
+        <tr><td>서비스 이용 중 자동</td><td>로그인 일시, 접속 IP, 세션 토큰(인증 목적·만료 7일)</td></tr>
+      </table>
+      <p>비밀번호는 그대로 저장되지 않고 PBKDF2-SHA256 해시로 변환되어 저장됩니다.</p>
+
+      <h4>2. 개인정보의 수집·이용 목적</h4>
+      <ul>
+        <li>로그인 인증 및 계정 유지</li>
+        <li>아이디 찾기·비밀번호 재설정 메일 발송</li>
+        <li>공고 레이더 서비스 제공(공고·교육 정보 열람, 내 서류함)</li>
+        <li>이용자 문의 응대 및 서비스 장애 대응</li>
+      </ul>
+
+      <h4>3. 동의와 거부 권리</h4>
+      <p>필수 항목(아이디·이름 또는 별명·이메일·비밀번호)에 대한 동의를 거부할 수 있으나, 거부하면 회원가입과 서비스 이용이 제한됩니다. 만 14세 미만 아동은 가입할 수 없습니다.</p>
+
+      <h4>4. 보유·이용 기간과 파기</h4>
+      <p>개인정보는 <b>회원 탈퇴 시까지</b> 보유합니다. 회원 탈퇴를 하면 아이디·이름·이메일·비밀번호 정보, 이메일 인덱스, 비밀번호 재설정 코드, 로그인 시도 기록이 <b>즉시 전부 삭제(파기)</b>되며 되돌릴 수 없습니다. 삭제는 운영 저장 서비스(Cloudflare KV)에서 데이터가 지워지는 방식으로 이루어지고, 백업에는 일정 기간 흔적이 남을 수 있으나 어떤 목적으로도 사용하지 않습니다.</p>
+      <p>회원 탈퇴는 로그인 후 <b>내 정보 수정 → 회원 탈퇴</b>에서 직접 할 수 있고, 이때 현재 비밀번호를 확인합니다. 마지막 관리자 계정은 서비스가 잠기지 않도록 탈퇴가 제한됩니다.</p>
+      <p>법령에서 보존을 요구하는 기록은 해당 기간까지 보관하나, 이 앱은 게시물·거래 기록을 수집하지 않아 해당하는 항목이 없습니다.</p>
+
+      <h4>5. 개인정보 처리의 위탁 및 국외 이전</h4>
+      <p>서비스 운영을 위해 아래와 같이 개인정보 처리를 위탁하며, 해당 정보는 국외 서버에서 저장·처리됩니다.</p>
+      <table>
+        <tr><th>받는 자</th><th>위탁 업무</th><th>이전되는 항목</th><th>보관 장소</th></tr>
+        <tr><td>Cloudflare, Inc. (Workers · KV)</td><td>서비스 운영·데이터 저장·인증</td><td>아이디·이름 또는 별명·이메일·비밀번호 해시·로그인 기록</td><td>미국 등 Cloudflare 글로벌 데이터센터</td></tr>
+        <tr><td>Google LLC (Google Apps Script / Gmail)</td><td>아이디 찾기·비밀번호 재설정 메일 발송</td><td>이메일 주소·아이디·발송 내용</td><td>미국 등 Google 데이터센터</td></tr>
+      </table>
+      <p>이전 시점·방법: 회원가입 및 메일 발송 시점에 정보통신망을 통해 전송됩니다. 위탁을 거부하려면 회원 탈퇴를 하실 수 있습니다.</p>
+
+      <h4>6. 이용자의 권리</h4>
+      <p>이용자는 언제든지 자신의 개인정보를 조회·정정할 수 있고(내 정보 수정), 회원 탈퇴로 삭제를 요구할 수 있습니다. 아이디·비밀번호를 잊은 경우 등록한 이메일로 아이디 찾기·비밀번호 재설정을 이용할 수 있습니다.</p>
+
+      <h4>7. 쿠키·브라우저 저장소</h4>
+      <p>앱은 로그인 세션 토큰과 내 서류함 체크 상태를 이용자 기기의 브라우저 저장소(localStorage)에 저장합니다. 서류함 체크 상태는 기기에만 남고 서버로 전송되지 않습니다. 브라우저 저장소를 지우면 로그아웃되고 체크 상태가 사라집니다.</p>
+
+      <h4>8. 만 14세 미만 아동</h4>
+      <p>만 14세 미만 아동의 개인정보는 수집하지 않으며, 회원가입 시 만 14세 이상임을 확인받습니다.</p>
+
+      <h4>9. 개인정보 보호를 위한 조치</h4>
+      <p>비밀번호 해시 저장, 서명된 세션 토큰, 로그인 실패 횟수 제한, 가입·메일 발송 요청 제한, HTTPS 통신을 적용합니다.</p>
+
+      <h4>10. 문의처</h4>
+      <p>개인정보 처리에 관한 문의·불만·권리 행사는 앱 관리자(한국경영기술지도사 정보 레이더 운영자)에게 하실 수 있습니다. 앱 화면의 <b>내 정보 수정</b> 또는 운영자 이메일로 연락해 주세요. 침해 구제가 필요하면 개인정보침해신고센터(privacy.kisa.or.kr, 국번없이 118), 개인정보분쟁조정위원회(www.kopico.go.kr, 1833-6972)에 문의할 수 있습니다.</p>
+
+      <h4>11. 처리방침의 변경</h4>
+      <p>이 방침이 바뀌면 앱 화면에 변경 내용과 시행일을 알립니다.</p>
+    </div>
   </div>
 </div>
 
@@ -770,25 +885,34 @@ async function doRegister(ev){
   const displayName = $('#regName').value.trim();
   const email = $('#regEmail').value.trim();
   const pw = $('#regPw').value, pw2 = $('#regPw2').value;
+  const age14 = !!($('#regAge14') && $('#regAge14').checked);
+  const agreed = !!($('#regPrivacy') && $('#regPrivacy').checked);
   const failMsg = (m) => { setRegisterError(m); return false; };
   setRegisterError('');
   if(!/^[a-z0-9][a-z0-9_-]{2,23}$/.test(username)) return failMsg('아이디는 영문 소문자·숫자·_·- 로 3~24자여야 합니다.');
-  if(!displayName) return failMsg('이름을 입력하세요.');
-  if(displayName.length > 30) return failMsg('이름은 30자 이내로 입력하세요.');
+  if(!displayName) return failMsg('이름(또는 별명)을 입력하세요.');
+  if(displayName.length > 30) return failMsg('이름(또는 별명)은 30자 이내로 입력하세요.');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return failMsg('이메일을 정확히 입력하세요. 아이디·비밀번호 찾기에 쓰입니다.');
   if(pw.length < 8) return failMsg('비밀번호는 8자 이상이어야 합니다.');
   if(pw !== pw2) return failMsg('비밀번호 확인이 일치하지 않습니다.');
+  if(!age14) return failMsg('만 14세 이상만 가입할 수 있습니다. 확인란에 체크해 주세요.');
+  if(!agreed) return failMsg('개인정보 수집·이용에 동의해야 가입할 수 있습니다.');
   const btn = $('#registerBtn');
   btn.disabled = true; btn.textContent = '가입 중…';
   try {
-    const data = await apiRequest('/api/register', { method:'POST', auth:false, body:{ username, displayName, email, password: pw } });
+    const data = await apiRequest('/api/register', { method:'POST', auth:false,
+      body:{ username, displayName, email, password: pw, privacyAgreed: true, ageOver14: true } });
     saveSession(data.token, data.user);
     $('#regPw').value = ''; $('#regPw2').value = '';
+    if($('#regPrivacy')) $('#regPrivacy').checked = false;
+    if($('#regAge14')) $('#regAge14').checked = false;
     toast('가입되었습니다. 환영합니다!');
     await enterApp(data.user);
   } catch(err){
     setRegisterError(err.code === 'user_exists' ? '이미 사용 중인 아이디입니다. 다른 아이디를 입력하세요.'
       : err.code === 'email_exists' ? '이미 사용 중인 이메일입니다. 아이디 찾기·비밀번호 재설정을 이용해 보세요.'
+      : err.code === 'privacy_consent_required' ? '개인정보 수집·이용 동의가 필요합니다.'
+      : err.code === 'age_restricted' ? '만 14세 미만은 가입할 수 없습니다.'
       : err.message);
   } finally {
     btn.disabled = false; btn.textContent = '가입하기';
@@ -843,6 +967,10 @@ function openProfileModal(){
   $('#pfName').value = u.displayName || u.username;
   $('#pfEmail').value = u.email || '';
   $('#pfErr').hidden = true;
+  if($('#delPw')) $('#delPw').value = '';
+  if($('#delConfirm')) $('#delConfirm').value = '';
+  if($('#delErr')) $('#delErr').hidden = true;
+  if($('#delSubmit')){ $('#delSubmit').disabled = false; $('#delSubmit').textContent = '회원 탈퇴'; }
   $('#profileModal').classList.add('on');
   $('#pfName').focus();
 }
@@ -888,9 +1016,45 @@ async function submitProfile(ev){
     toast(wantPw ? '내 정보와 비밀번호를 저장했습니다' : '내 정보를 저장했습니다');
     if(wantPw) setLoginError('');
   } catch(err){
-    failMsg(err.message);
+    const errMsg = err.code === 'last_admin' ? err.message
+      : err.code === 'invalid_current_password' ? '현재 비밀번호가 올바르지 않습니다.'
+      : err.message;
+    failMsg(errMsg);
   } finally {
     btn.disabled = false; btn.textContent = '저장';
+  }
+}
+
+/* ---- 개인정보 처리방침 모달 (로그인 화면·앱 내부 공통) ---- */
+function openPrivacyModal(){ $('#privacyModal').classList.add('on'); }
+function closePrivacyModal(){ $('#privacyModal').classList.remove('on'); }
+
+/* ---- 회원 탈퇴 (개인정보 즉시 파기) ---- */
+async function deleteMyAccount(){
+  const errEl = $('#delErr');
+  const failMsg = (m) => { errEl.textContent = m; errEl.hidden = false; return false; };
+  errEl.hidden = true;
+  const pw = $('#delPw').value;
+  const confirmText = $('#delConfirm').value.trim();
+  if(!pw) return failMsg('현재 비밀번호를 입력하세요.');
+  if(confirmText !== '탈퇴합니다') return failMsg("'탈퇴합니다' 를 그대로 입력해 주세요.");
+  if(!confirm('정말로 탈퇴할까요?\n계정과 개인정보가 즉시 삭제되고 되돌릴 수 없습니다.')) return false;
+  const btn = $('#delSubmit');
+  btn.disabled = true; btn.textContent = '삭제 중…';
+  try {
+    await apiRequest('/api/me', { method:'DELETE', body:{ currentPassword: pw } });
+    clearSession();
+    closeProfileModal();
+    if($('#q')) $('#q').value = '';
+    toast('탈퇴 처리되었습니다. 개인정보가 삭제되었습니다.');
+    setAccountUI(null);
+    showGate(true);
+    setGateMode('login');
+    setLoginError('');
+    setNotice('#loginOk', '회원 탈퇴가 완료되었습니다. 개인정보가 모두 삭제되었습니다.');
+  } catch(err){
+    failMsg(err.message);
+    btn.disabled = false; btn.textContent = '회원 탈퇴';
   }
 }
 
@@ -1028,6 +1192,16 @@ if($('#btnAddUser')) $('#btnAddUser').onclick = () => openUserForm(null);
 if($('#ufCancel')) $('#ufCancel').onclick = () => { $('#userFormView').hidden = true; $('#userListView').hidden = false; };
 if($('#profileModal')) $('#profileModal').onclick = e => { if(e.target.id === 'profileModal') closeProfileModal(); };
 if($('#usersModal')) $('#usersModal').onclick = e => { if(e.target.id === 'usersModal') closeUsersModal(); };
+
+/* 개인정보 처리방침 열기 — 로그인 화면(게이트)·앱 푸터·내 정보 모달 */
+['lnkPrivacy','regPrivacyOpen','profilePrivacy','footPrivacy'].forEach(id => {
+  const el = $('#' + id);
+  if(el) el.onclick = () => openPrivacyModal();
+});
+if($('#privacyClose')) $('#privacyClose').onclick = closePrivacyModal;
+if($('#privacyModal')) $('#privacyModal').onclick = e => { if(e.target.id === 'privacyModal') closePrivacyModal(); };
+if($('#footProfile')) $('#footProfile').onclick = () => { if(CURRENT_USER) openProfileModal(); else toast('로그인 후 이용할 수 있습니다.'); };
+if($('#delSubmit')) $('#delSubmit').onclick = deleteMyAccount;
 
 /* ================= 준비 ================= */
 function boot(data){

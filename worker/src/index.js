@@ -27,6 +27,13 @@
  *  user:<username>          사용자 레코드
  *  email:<정규화 이메일>     → <username>  (아이디/비밀번호 찾기용 인덱스)
  *  reset:<username>         비밀번호 재설정 인증코드(해시·시도횟수, TTL 600초)
+ *
+ * 개인정보보호법 대응(2026-11-29)
+ *  - 가입 시 만 14세 이상 확인 + 개인정보 수집·이용 동의를 필수로 받고,
+ *    동의 사실과 시각을 사용자 레코드(privacyAgreed / privacyAgreedAt)에 남긴다.
+ *  - 본인이 직접 탈퇴할 수 있다: DELETE /api/me (또는 POST /api/me/delete).
+ *    현재 비밀번호를 확인한 뒤 사용자 레코드·이메일 인덱스·재설정 코드·로그인 시도 기록을
+ *    KV에서 즉시 삭제한다(마지막 관리자 계정은 잠기지 않도록 보호).
  */
 
 const USER_PREFIX = 'user:';
@@ -344,6 +351,8 @@ function publicUser(u) {
     role: u.role === 'admin' ? 'admin' : 'user',
     active: u.active !== false,
     mustChangePassword: !!u.mustChangePassword,
+    privacyAgreed: !!u.privacyAgreed,
+    privacyAgreedAt: u.privacyAgreedAt || null,
     createdAt: u.createdAt || null,
     updatedAt: u.updatedAt || null,
     lastLoginAt: u.lastLoginAt || null,
@@ -488,6 +497,16 @@ function validatePassword(v) {
   if (s.length < MIN_PASSWORD) return { error: `비밀번호는 ${MIN_PASSWORD}자 이상이어야 합니다.` };
   if (s.length > MAX_PASSWORD) return { error: `비밀번호는 ${MAX_PASSWORD}자 이내여야 합니다.` };
   return { value: s };
+}
+
+/**
+ * 개인정보 수집·이용 동의 여부.
+ *  - 본문의 privacyAgreed(또는 privacyConsent)가 true 일 때만 동의한 것으로 본다.
+ *  - 문자열 'true'·'on' 은 체크박스 폼 전송 호환을 위해 허용한다.
+ */
+function privacyConsented(body) {
+  const v = body.privacyAgreed !== undefined ? body.privacyAgreed : body.privacyConsent;
+  return v === true || v === 'true' || v === 'on' || v === 1;
 }
 
 function validateRole(v, fallback = 'user') {
@@ -891,6 +910,14 @@ async function handleRegister(request, env, origin) {
   const p = validatePassword(body.password ?? body.newPassword);
   if (p.error) return fail(400, 'weak_password', p.error, origin);
 
+  // 개인정보보호법: 만 14세 이상 확인 + 수집·이용 동의는 필수(체크하지 않으면 가입 불가)
+  if (!privacyConsented(body)) {
+    return fail(400, 'privacy_consent_required', '개인정보 수집·이용에 동의해야 가입할 수 있습니다.', origin);
+  }
+  if (body.ageOver14 === false || body.age14Agreed === false) {
+    return fail(400, 'age_restricted', '만 14세 미만은 가입할 수 없습니다.', origin);
+  }
+
   if (await getUser(env, u.value)) {
     return fail(409, 'user_exists', `이미 '${u.value}' 아이디가 있습니다. 다른 아이디를 입력하세요.`, origin);
   }
@@ -910,6 +937,10 @@ async function handleRegister(request, env, origin) {
     ...rec,
     tokenVersion: 1,
     mustChangePassword: false,
+    // 동의 이력(누가 언제 동의했는지) — 분쟁 시 근거 자료
+    privacyAgreed: true,
+    privacyAgreedAt: ts,
+    ...(body.ageOver14 === true || body.age14Agreed === true ? { ageOver14: true } : {}),
     createdAt: ts,
     updatedAt: ts,
     lastLoginAt: ts,
@@ -1022,8 +1053,51 @@ async function handleUpdateMe(request, env, origin, auth) {
   return json(res, 200, origin);
 }
 
-async function handleNotices(request, env, origin, auth) {
-  const raw = await env.RADAR_KV.get(PAYLOAD_KEY);
+/**
+ * DELETE /api/me  ·  POST /api/me/delete  (로그인 필요)
+ *  - 본인 회원 탈퇴 = 개인정보 즉시 파기
+ *  - 현재 비밀번호를 받아 본인 확인한 뒤, 이 사용자의 모든 개인정보를 KV 에서 지운다.
+ *      user:<username>, email:<이메일> 인덱스, reset:<username>,
+ *      로그인 실패 기록(rl:login:<username>:*), 비밀번호 재설정 요청 기록(rl:forgot:user:<username>)
+ *  - 마지막 남은 활성 관리자는 실수로 잠기지 않도록 탈퇴를 막고 안내한다.
+ */
+async function handleDeleteMe(request, env, origin, auth) {
+  const { body, error } = await readJsonBody(request);
+  if (error) return fail(error.status, error.code, error.message, origin);
+
+  const username = auth.user.username;
+  const password = String(body.currentPassword ?? body.password ?? '');
+  if (!password) {
+    return fail(400, 'missing_current_password', '회원 탈퇴를 확인하려면 현재 비밀번호를 입력하세요.', origin);
+  }
+  if (!(await verifyPassword(password, auth.user))) {
+    return fail(400, 'invalid_current_password', '현재 비밀번호가 올바르지 않습니다.', origin);
+  }
+
+  // 중간에 관리자 권한이 바뀌었을 수 있으니 저장된 최신 레코드로 판단한다
+  const user = (await getUser(env, username)) || auth.user;
+  if (user.role === 'admin' && user.active !== false) {
+    const admins = await countActiveAdmins(env);
+    if (admins <= 1) {
+      return fail(400, 'last_admin', '마지막 관리자 계정은 탈퇴할 수 없습니다. 다른 관리자를 먼저 지정한 뒤 탈퇴하세요.', origin);
+    }
+  }
+
+  // 즉시 파기 — 사용자 레코드가 먼저 사라져야 발급된 토큰도 함께 무효가 된다
+  await deleteUser(env, username);
+  await clearEmailIndex(env, user.email, username);
+  await env.RADAR_KV.delete(RESET_PREFIX + username).catch(() => {});
+  await env.RADAR_KV.delete(`rl:forgot:user:${username}`).catch(() => {});
+  // 로그인 실패 기록에는 시도한 IP가 남는다 — 같은 아이디 키를 모두 지운다
+  try {
+    const page = await env.RADAR_KV.list({ prefix: `rl:login:${username}:`, limit: 100 });
+    for (const k of page.keys) await env.RADAR_KV.delete(k.name).catch(() => {});
+  } catch { /* 목록 조회 실패는 탈퇴를 막지 않는다 */ }
+
+  return json({ ok: true, deleted: username, purgedAt: nowIso() }, 200, origin);
+}
+
+async function handleNotices(request, env, origin, auth) {  const raw = await env.RADAR_KV.get(PAYLOAD_KEY);
   if (!raw) {
     return json({
       ok: true,
@@ -1558,7 +1632,7 @@ export default {
         return json({
           ok: true,
           service: 'kmtca-radar-api',
-          endpoints: ['/api/health', '/api/login', '/api/register', '/api/me', '/api/me/password', '/api/notices',
+          endpoints: ['/api/health', '/api/login', '/api/register', '/api/me', '/api/me/password', '/api/me/delete', '/api/notices',
             '/api/find-id', '/api/forgot-password', '/api/reset-password',
             '/api/admin/users', '/api/admin/users/:username', '/api/admin/notices', '/api/bootstrap'],
         }, 200, origin);
@@ -1580,6 +1654,11 @@ export default {
 
         if (path === '/api/me/password' && method === 'POST') {
           return await handleChangePassword(request, env, origin, auth);
+        }
+
+        // 본인 회원 탈퇴(개인정보 즉시 파기) — DELETE /api/me 또는 POST /api/me/delete
+        if ((path === '/api/me' && method === 'DELETE') || (path === '/api/me/delete' && method === 'POST')) {
+          return await handleDeleteMe(request, env, origin, auth);
         }
 
         if (path === '/api/notices' && method === 'GET') {

@@ -186,9 +186,10 @@ def main():
             check("상단 부제에 수집 건수", "건" in page.inner_text("#subtitle"), page.inner_text("#subtitle"))
             page.screenshot(path=str(SHOTS / "03-dashboard.png"), full_page=False)
 
-            # 부제 정확도(2,119건)
+            # 부제 정확도 — 업로드한 공고 수와 같은지(데이터가 늘면 같이 바뀐다)
             sub = page.inner_text("#subtitle")
-            check("부제 2,119건 표기", "2,119" in sub or "2119" in sub, sub)
+            expected_n = len(json.loads((APP_DIR / "data" / "notices.json").read_text(encoding="utf-8")))
+            check(f"부제 공고 {expected_n:,}건 표기", f"{expected_n:,}" in sub, sub)
 
             # ---------- 4. 검색·상세(기존 기능 회귀) ----------
             page.fill("#q", "스마트공장")
@@ -365,16 +366,54 @@ def main():
             check("게이트에 비밀번호 재설정 링크", p4.is_visible("#lnkForgotPw"))
             p4.screenshot(path=str(SHOTS / "10-gate-links.png"))
 
-            # 회원가입 — 이메일 필수
+            # 회원가입 — 이메일 필수 + 개인정보 동의
             p4.click("#tabRegister")
             p4.wait_for_selector("#registerForm", state="visible")
             check("회원가입 폼에 이메일 입력란", p4.is_visible("#regEmail"))
+            check("회원가입에 만 14세 이상 확인 체크박스", p4.is_visible("#regAge14"))
+            check("회원가입에 개인정보 수집·이용 동의 체크박스", p4.is_visible("#regPrivacy"))
+            check("로그인 화면 하단에 개인정보 처리방침 링크", p4.is_visible("#lnkPrivacy"))
+            name_label = p4.inner_text("label[for=regName]")
+            check("이름 라벨이 '이름 (또는 별명)'", "이름 (또는 별명)" in name_label, name_label)
+            consent_text = p4.inner_text("#regConsent")
+            check("가입 화면에 수집 항목·목적·보관기간 요약",
+                  ("수집 항목" in consent_text and "수집·이용 목적" in consent_text
+                   and "회원 탈퇴 시까지" in consent_text), consent_text[:160])
             p4.fill("#regId", "friend2")
             p4.fill("#regName", "지인 둘")
             p4.fill("#regEmail", "Friend2@Example.com")
             p4.fill("#regPw", "friend2-pass-1234")
             p4.fill("#regPw2", "friend2-pass-1234")
             p4.screenshot(path=str(SHOTS / "11-register-email.png"))
+
+            # 동의하지 않으면 가입이 진행되지 않는다
+            p4.click("#registerBtn")
+            p4.wait_for_selector("#registerErr", state="visible", timeout=8000)
+            consent_err = p4.inner_text("#registerErr")
+            check("동의 미체크 → 가입 차단", ("14세" in consent_err) or ("동의" in consent_err), consent_err)
+            check("동의 미체크 시 게이트 유지", p4.is_visible("#gate"))
+            p4.screenshot(path=str(SHOTS / "11b-register-consent-required.png"))
+
+            # 처리방침 모달 — 로그인 화면에서 열림
+            p4.click("#lnkPrivacy")
+            p4.wait_for_selector("#privacyModal.on", timeout=5000)
+            policy = p4.inner_text("#privacyModal")
+            check("게이트에서 처리방침 모달 열림", "개인정보 처리방침" in policy)
+            check("처리방침에 수집 항목·목적·보유기간",
+                  ("수집하는 개인정보 항목" in policy and "수집·이용 목적" in policy
+                   and "보유·이용 기간" in policy))
+            check("처리방침에 즉시 파기 절차", "즉시" in policy and "삭제" in policy)
+            check("처리방침에 국외 이전(Cloudflare·Google Apps Script)",
+                  ("Cloudflare" in policy and "Google" in policy and "국외" in policy))
+            check("처리방침에 만 14세 미만 제한", "14세 미만" in policy)
+            check("처리방침에 문의처", "문의처" in policy)
+            p4.screenshot(path=str(SHOTS / "11c-privacy-policy.png"))
+            p4.click("#privacyClose")
+            p4.wait_for_selector("#privacyModal", state="hidden", timeout=5000)
+
+            # 동의 체크 후 가입
+            p4.check("#regAge14")
+            p4.check("#regPrivacy")
             p4.click("#registerBtn")
             p4.wait_for_selector("#list .card", timeout=30000)
             check("이메일 포함 회원가입 → 바로 로그인",
@@ -477,6 +516,96 @@ def main():
             p4.click("#loginBtn")
             p4.wait_for_selector("#loginErr", state="visible", timeout=10000)
             check("재설정 후 옛 비밀번호 거부", "올바르지" in p4.inner_text("#loginErr"))
+
+            # ---------- 8-4. 본인 회원 탈퇴(개인정보 즉시 파기) ----------
+            p4.fill("#loginId", "friend2")
+            p4.fill("#loginPw", "friend2-new-1234")
+            p4.click("#loginBtn")
+            p4.wait_for_selector("#list .card", timeout=30000)
+            check("탈퇴 전 로그인", not p4.is_visible("#gate"))
+
+            p4.click("#btnProfile")
+            p4.wait_for_selector("#profileModal.on", timeout=8000)
+            check("내 정보 모달에 회원 탈퇴 영역", p4.is_visible("#delSubmit") and p4.is_visible("#delConfirm"))
+            p4.click("#profilePrivacy")
+            p4.wait_for_selector("#privacyModal.on", timeout=5000)
+            check("앱 내부(내 정보)에서 처리방침 열림", "개인정보 처리방침" in p4.inner_text("#privacyModal"))
+            p4.screenshot(path=str(SHOTS / "19-privacy-in-app.png"))
+            p4.click("#privacyClose")
+            p4.wait_for_selector("#privacyModal", state="hidden", timeout=5000)
+
+            p4.fill("#delPw", "friend2-new-1234")
+            p4.fill("#delConfirm", "아니오")
+            p4.click("#delSubmit")
+            p4.wait_for_selector("#delErr", state="visible", timeout=8000)
+            check("탈퇴 확인 문구 불일치 차단", "탈퇴합니다" in p4.inner_text("#delErr"),
+                  p4.inner_text("#delErr"))
+
+            p4.fill("#delConfirm", "탈퇴합니다")
+            p4.fill("#delPw", "wrong-pass-9999")
+            p4.click("#delSubmit")
+            p4.wait_for_timeout(1200)
+            check("탈퇴: 현재 비밀번호 틀림 차단",
+                  p4.is_visible("#delErr") and "올바르지" in p4.inner_text("#delErr"),
+                  p4.inner_text("#delErr") if p4.is_visible("#delErr") else "오류 문구 없음")
+            check("탈퇴 실패 후 계정 유지(모달 열림)", p4.is_visible("#profileModal"))
+            p4.screenshot(path=str(SHOTS / "20-delete-wrong-pw.png"))
+
+            p4.fill("#delPw", "friend2-new-1234")
+            p4.click("#delSubmit")          # confirm 은 자동 수락
+            p4.wait_for_selector("#gate", state="visible", timeout=25000)
+            check("탈퇴 후 로그인 화면 복귀", p4.is_visible("#gate") and not p4.is_visible("#profileModal"))
+            check("탈퇴 완료 안내", "탈퇴" in p4.inner_text("#loginOk"), p4.inner_text("#loginOk"))
+            p4.screenshot(path=str(SHOTS / "21-after-delete.png"))
+
+            p4.fill("#loginId", "friend2")
+            p4.fill("#loginPw", "friend2-new-1234")
+            p4.click("#loginBtn")
+            p4.wait_for_selector("#loginErr", state="visible", timeout=12000)
+            check("탈퇴 계정 재로그인 불가", "올바르지" in p4.inner_text("#loginErr"), p4.inner_text("#loginErr"))
+
+            # 탈퇴한 계정의 이메일로 다시 가입할 수 있다(인덱스까지 삭제)
+            p4.click("#tabRegister")
+            p4.wait_for_selector("#registerForm", state="visible")
+            p4.fill("#regId", "friend3")
+            p4.fill("#regName", "지인 셋")
+            p4.fill("#regEmail", "friend2.new@example.com")
+            p4.fill("#regPw", "friend3-pass-1234")
+            p4.fill("#regPw2", "friend3-pass-1234")
+            p4.check("#regAge14")
+            p4.check("#regPrivacy")
+            p4.click("#registerBtn")
+            p4.wait_for_selector("#list .card", timeout=30000)
+            check("탈퇴 계정 이메일 재사용 가입",
+                  (not p4.is_visible("#gate")) and p4.inner_text("#whoName") == "지인 셋",
+                  p4.inner_text("#whoName"))
+
+            # 관리자 시점에서도 탈퇴 계정이 목록에서 사라졌는지 확인
+            try:
+                adm = requests.post(WORKER_URL + "/api/login",
+                                    json={"username": ADMIN_ID, "password": "boss-new-5678"}, timeout=60).json()
+                users = requests.get(WORKER_URL + "/api/admin/users",
+                                     headers={"Authorization": "Bearer " + (adm.get("token") or "")},
+                                     timeout=30).json().get("users", [])
+                names = [u.get("username") for u in users]
+            except Exception as exc:      # noqa: BLE001
+                names = []
+                print("관리자 목록 조회 실패:", exc, flush=True)
+            check("탈퇴 계정이 사용자 목록에서 사라짐", "friend2" not in names, ",".join(map(str, names)))
+            check("탈퇴 계정 이메일은 새 계정(friend3)만 보유",
+                  [u.get("username") for u in users if (u.get("email") or "") == "friend2.new@example.com"] == ["friend3"],
+                  str([(u.get("username"), u.get("email")) for u in users]))
+
+            # 마지막 관리자는 탈퇴할 수 없다(API)
+            try:
+                admin_token = adm.get("token") or ""
+                last_admin = requests.delete(WORKER_URL + "/api/me",
+                                             headers={"Authorization": "Bearer " + admin_token},
+                                             json={"currentPassword": "boss-new-5678"}, timeout=60)
+                check("마지막 관리자 탈퇴 차단(400)", last_admin.status_code == 400, last_admin.text[:160])
+            except Exception as exc:      # noqa: BLE001
+                check("마지막 관리자 탈퇴 차단(400)", False, str(exc))
+
             check("이메일·복구 흐름 페이지 오류 없음", not e4, " | ".join(e4[:3]))
             ctx4.close()
 

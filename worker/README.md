@@ -166,6 +166,10 @@ npm install                     # 최초 1회 (wrangler)
 npm test                        # 152개: Node 인프로세스(메모리 KV)
 npm run test:http               # 152개: 실제 workerd + Miniflare KV (wrangler dev 자동 기동)
 python3 test/e2e.py             # 73개: 실제 Chromium 으로 로그인·관리자·아이디 찾기·비밀번호 재설정 UI 검증
+
+# 배포된 운영 사이트 검증(실브라우저 + 실제 Worker). 테스트 계정은 끝에 관리자 화면에서 삭제한다.
+RADAR_ADMIN_PW=... RADAR_TEST_EMAIL=you@example.com python3 test/live-verify.py
+#   SKIP_SIGNUP=1 SKIP_FIND_ID=1 로 재실행하면 계정 생성·실메일 발송을 건너뛴다
 ```
 
 `test/e2e.py` 는 임시 앱 사본(`work/e2e/`)을 만들고, `wrangler dev`(8789)와 정적 서버(8010/8011)를

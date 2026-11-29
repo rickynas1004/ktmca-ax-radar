@@ -668,7 +668,27 @@ GitHub 해제 전까지 Cloudflare Pages(무료)에 정적 파일만 올려 운�
 - 그동안 `test/e2e.py` 가 옛 화면 선택자(`#pwModal`)를 쓰고 있어 실패하던 것을 현재 UI(`#profileModal`)에 맞게 고쳤고,
   공개 모드 사본이 운영 `config.js`(apiBase 있음)를 복사해 게이트가 뜨던 문제도 함께 고쳤다.
 
-### 7) 배포
-- 메일 웹훅(Apps Script) 주소·시크릿을 Worker 시크릿으로 등록하고 `kmtca-radar-api`·`ktmc-info-radar`(Pages) 를 재배포했다.
-- GitHub 계정 정지 상태라 `origin/main` 푸시는 하지 않고 **로컬 커밋만** 남겼다.
+### 7) 배포 (2026-11-29 08:58 KST)
+| 항목 | 내용 |
+|---|---|
+| Worker | `kmtca-radar-api` 재배포 · version `4084dd27-dd1a-417e-9453-60ed0f45661e` |
+| 시크릿 | `MAIL_WEBHOOK_URL`·`MAIL_WEBHOOK_SECRET` 등록 (Apps Script 웹 앱) |
+| health | `mail: {configured:true, transport:"webhook"}` · PBKDF2 5000 · 공고 2,119·교육 196 유지 |
+| Pages | `ktmc-info-radar` 재배포(**7개 파일만**: index.html·config.js·sw.js·manifest.json·icon-192/512·404.html), 배포 `9c4f3e4e.ktmc-info-radar.pages.dev` → 운영 별칭 `ktmc-info-radar.pages.dev`, production branch `main` |
+| GitHub | 계정 정지 상태라 `origin/main` 푸시 없음. 로컬 브랜치 `feat/email-recovery` 에 커밋만 남김 |
+
+### 8) 라이브 검증 (`test/live-verify.py`, 실제 브라우저 + 실제 Worker) — 25/25
+- 로그인 화면에 **아이디 찾기·비밀번호 재설정** 링크, 회원가입 폼에 **이메일** 칸 노출(데스크톱·모바일).
+- 테스트 계정 `verify1129`(이메일 `rickynas7@gmail.com`)을 실제로 가입 → 앱 진입(공고 1,536건 진행) → 내 정보에 이메일 표시.
+- **아이디 찾기 1회 실제 발송** → Gmail(`rickynas7@gmail.com`) **2026-11-29 08:59 도착 확인**
+  (`KTMC Info.Radar <rickynas7@gmail.com>` / `[정보 레이더] 아이디 안내`). Apps Script 웹 앱 경로가 운영에서 그대로 동작한다.
+- 관리자(`nas7`)로 사용자 관리 확인 → 목록에 `이메일 없음`(기존 계정)·테스트 계정 이메일 표시 정상 → **테스트 계정 삭제**.
+  삭제 후 `GET /api/admin/users` = **1명(`nas7`)**, 삭제 계정 로그인 401, 이메일 인덱스도 정리됨.
+- 실제 메일을 더 보내지 않는 선에서 API 계약 확인: 없는 이메일 `find-id` 200(고정 문구) · 삭제된 계정 `forgot-password` 200(고정 문구) ·
+  잘못된 코드 `reset-password` 400 · 운영에서 테스트 아웃박스 404.
+- 증거: `evidence/kmtca-radar-live/01~11*.png` (로그인·가입·내 정보·아이디 찾기·관리자 목록·모바일)
+
+> 참고: 기존 관리자 `nas7` 은 아직 이메일이 없어 **이메일로는 스스로 복구할 수 없다.** 로그인 후 `내 정보 수정`에서 이메일을 등록해 두면
+> 아이디 찾기·비밀번호 재설정을 쓸 수 있다(등록 시 현재 비밀번호 확인 필요).
+
 

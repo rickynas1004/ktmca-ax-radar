@@ -6,7 +6,7 @@
    - 외부 오리진(Cloudflare Worker API)도 캐시하지 않는다.
    - index.html·config.js 는 네트워크 우선(실패 시 캐시).
    - 인증 모드 전환 후 data.js 는 저장소에서 빠졌으므로 미리 캐시 목록에 넣지 않는다(404 요청 방지). */
-const CACHE = 'kmtca-radar-v2026-11-29b';
+const CACHE = 'kmtca-radar-v2026-12-01a';
 const ASSETS = ['./index.html', './config.js', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

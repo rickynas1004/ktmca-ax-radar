@@ -30,6 +30,7 @@ WORKER_DIR = Path(__file__).resolve().parents[0].parent
 APP_DIR = WORKER_DIR.parent                         # apps/kmtca-radar
 WORK = ROOT.parent.parent / "work" / "e2e"
 SHOTS = ROOT.parent.parent / "evidence" / "kmtca-radar-auth"
+SHOTS_PW = ROOT.parent.parent / "evidence" / "kmtca-radar-pw-toggle"
 WORKER_PORT = int(os.environ.get("E2E_WORKER_PORT", "8789"))
 APP_PORT = int(os.environ.get("E2E_APP_PORT", "8010"))
 LEGACY_PORT = APP_PORT + 1
@@ -54,6 +55,7 @@ def prepare_dirs():
         shutil.rmtree(WORK)
     WORK.mkdir(parents=True)
     SHOTS.mkdir(parents=True, exist_ok=True)
+    SHOTS_PW.mkdir(parents=True, exist_ok=True)
 
     auth_dir = WORK / "auth-app"
     auth_dir.mkdir()
@@ -337,6 +339,10 @@ def main():
             ctx3 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                        is_mobile=True, has_touch=True, locale="ko-KR")
             m = ctx3.new_page()
+            merr3, mapi = [], []
+            m.on("pageerror", lambda e: merr3.append(str(e)))
+            m.on("dialog", lambda d: d.accept())
+            m.on("request", lambda req: mapi.append(req.url) if "/api/" in req.url else None)
             m.goto(APP_URL + "/index.html", wait_until="domcontentloaded")
             m.wait_for_selector("#gate", state="visible", timeout=15000)
             m.screenshot(path=str(SHOTS / "08-mobile-login.png"))
@@ -351,6 +357,153 @@ def main():
                   m.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
                   str(m.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")))
             m.screenshot(path=str(SHOTS / "09-mobile-dashboard.png"))
+
+            # ---------- 8-1b. 비밀번호 보기(눈 모양) 토글 ----------
+            m.click("#btnLogout")
+            m.wait_for_selector("#gate", state="visible", timeout=15000)
+            mapi.clear()          # 앞선 로그인 요청과 섮이지 않게 비운다
+
+            layout = m.evaluate("""() => {
+              const pws = [...document.querySelectorAll('input')].filter(i => i.closest('.pw'));
+              return {
+                inputs: document.querySelectorAll('input[type=password]').length,
+                wrapped: pws.length,
+                buttons: document.querySelectorAll('.pw-eye').length,
+                uncovered: pws.filter(i => !i.parentNode.querySelector('.pw-eye')).length,
+                textVisible: document.querySelectorAll('input[type=text]').length,
+                btnTypes: [...document.querySelectorAll('.pw-eye')].map(b => b.type),
+                labels: [...document.querySelectorAll('.pw-eye')].map(b => b.getAttribute('aria-label')),
+                pressed: [...document.querySelectorAll('.pw-eye')].map(b => b.getAttribute('aria-pressed')),
+              };
+            }""")
+            check("비밀번호 입력 칸 10칸 모두 눈 버튼 부착",
+                  layout["inputs"] == 10 and layout["buttons"] == 10 and layout["wrapped"] == 10
+                  and layout["uncovered"] == 0, json.dumps(layout, ensure_ascii=False))
+            check("기본 상태는 모두 가림(type=password)", layout["textVisible"] == 0, str(layout["textVisible"]))
+            check("눈 버튼은 type=button(폼 제출 방지)", set(layout["btnTypes"]) == {"button"}, str(set(layout["btnTypes"])))
+            check("눈 버튼 aria-label=비밀번호 보기 / aria-pressed=false",
+                  set(layout["labels"]) == {"비밀번호 보기"} and set(layout["pressed"]) == {"false"},
+                  json.dumps([layout["labels"][:2], layout["pressed"][:2]], ensure_ascii=False))
+
+            # 로그인 칸 — 누른 칸만 보이고, 폼이 제출되지 않는다
+            m.fill("#loginId", ADMIN_ID)
+            m.fill("#loginPw", "boss-new-5678")
+            m.click(".pw:has(#loginPw) .pw-eye")
+            m.wait_for_timeout(150)
+            check("로그인 비번: 눈 클릭 → type=text", m.get_attribute("#loginPw", "type") == "text",
+                  m.get_attribute("#loginPw", "type"))
+            check("로그인 비번: 보이는 동안 값 유지", m.input_value("#loginPw") == "boss-new-5678")
+            check("로그인 비번: aria-pressed=true·라벨=비밀번호 숨기기",
+                  m.get_attribute(".pw:has(#loginPw) .pw-eye", "aria-pressed") == "true"
+                  and m.get_attribute(".pw:has(#loginPw) .pw-eye", "aria-label") == "비밀번호 숨기기")
+            check("눈 클릭만으로 로그인 요청이 나가지 않음",
+                  m.is_visible("#gate") and m.is_visible("#loginForm") and not [u for u in mapi if "/api/login" in u],
+                  str([u for u in mapi if "/api/login" in u]))
+            m.screenshot(path=str(SHOTS_PW / "01-mobile-login-pw-shown.png"))
+
+            m.click(".pw:has(#loginPw) .pw-eye")
+            m.wait_for_timeout(120)
+            check("한 번 더 누르면 다시 가림", m.get_attribute("#loginPw", "type") == "password")
+
+            # 화면 전환·폼 초기화 시 자동으로 다시 가림
+            m.click(".pw:has(#loginPw) .pw-eye")
+            m.wait_for_timeout(120)
+            m.click("#tabRegister")
+            m.wait_for_selector("#registerForm", state="visible")
+            check("회원가입 탭으로 전환하면 보였던 칸 자동 가림",
+                  m.get_attribute("#loginPw", "type") == "password", m.get_attribute("#loginPw", "type"))
+            m.fill("#regPw", "test-pass-1234")
+            m.click(".pw:has(#regPw) .pw-eye")
+            m.wait_for_timeout(150)
+            check("회원가입 비번 토글", m.get_attribute("#regPw", "type") == "text")
+            check("비밀번호 확인 칸은 따로 가림 유지(서로 간섭 없음)",
+                  m.get_attribute("#regPw2", "type") == "password")
+            box = m.evaluate("""() => {
+              const i = document.getElementById('regPw');
+              const r = i.getBoundingClientRect();
+              const btn = i.parentNode.querySelector('.pw-eye').getBoundingClientRect();
+              return { pad: parseFloat(getComputedStyle(i).paddingRight), iR: r.right, iL: r.left,
+                       bR: btn.right, bL: btn.left, bH: btn.height, iH: r.height };
+            }""")
+            check("모바일 390px: 입력 텍스트 우측 여백 40px 이상(눈 아이콘과 겹치지 않음)",
+                  box["pad"] >= 40, json.dumps(box))
+            check("눈 아이콘이 입력 칸 안쪽에 정렬",
+                  box["bR"] <= box["iR"] + 0.5 and box["bL"] >= box["iL"] and box["bH"] <= box["iH"] + 0.5,
+                  json.dumps(box))
+            check("모바일: 눈 버튼 추가 후 가로 스크롤 없음",
+                  m.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+                  str(m.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")))
+            m.screenshot(path=str(SHOTS_PW / "02-mobile-register-pw-shown.png"))
+            m.click("#tabLogin")
+            m.wait_for_selector("#loginForm", state="visible")
+            check("로그인 탭 복귀 시 자동 가림", m.get_attribute("#regPw", "type") == "password")
+
+            # 로그인 후 내 정보·탈퇴 확인·관리자 사용자 폼
+            m.fill("#loginId", ADMIN_ID)
+            m.fill("#loginPw", "boss-new-5678")
+            m.click("#loginBtn")
+            m.wait_for_selector("#list .card", timeout=30000)
+            m.click("#btnProfile")
+            m.wait_for_selector("#profileModal.on", timeout=8000)
+            for pid in ["#pfCurrent", "#pfNew", "#pfNew2"]:
+                m.fill(pid, "placeholder-pass")
+                m.click(f".pw:has({pid}) .pw-eye")
+            m.wait_for_timeout(150)
+            types = m.evaluate("() => ['pfCurrent','pfNew','pfNew2','delPw'].map(id => document.getElementById(id).type)")
+            check("내 정보 수정: 현재·새 비번·확인 3칸 모두 보기 전환",
+                  types == ["text", "text", "text", "password"], str(types))
+            m.screenshot(path=str(SHOTS_PW / "03-mobile-profile-pw-shown.png"))
+            m.click("#profileClose")
+            m.wait_for_selector("#profileModal", state="hidden")
+            m.click("#btnProfile")
+            m.wait_for_selector("#profileModal.on")
+            types2 = m.evaluate("() => ['pfCurrent','pfNew','pfNew2','delPw'].map(id => document.getElementById(id).type)")
+            check("모달을 닫았다 다시 열면 모두 다시 가림", types2 == ["password"] * 4, str(types2))
+            m.fill("#delPw", "boss-new-5678")
+            m.click(".pw:has(#delPw) .pw-eye")
+            m.wait_for_timeout(120)
+            check("회원 탈퇴 확인 비번 토글", m.get_attribute("#delPw", "type") == "text")
+            m.screenshot(path=str(SHOTS_PW / "04-mobile-profile-danger-pw-shown.png"))
+
+            # 데스크톱(1280px)에서도 겹치지 않는지 — 같은 모달을 넓은 화면으로
+            m.click("#profileClose")
+            m.set_viewport_size({"width": 1280, "height": 900})
+            m.click("#btnProfile")
+            m.wait_for_selector("#profileModal.on")
+            m.fill("#pfNew", "desktop-pass-1")
+            m.click(".pw:has(#pfNew) .pw-eye")
+            m.wait_for_timeout(150)
+            dbox = m.evaluate("""() => {
+              const i = document.getElementById('pfNew');
+              const r = i.getBoundingClientRect();
+              const btn = i.parentNode.querySelector('.pw-eye').getBoundingClientRect();
+              return { pad: parseFloat(getComputedStyle(i).paddingRight), iR: r.right, bR: btn.right, bH: btn.height, iH: r.height };
+            }""")
+            check("데스크톱: 입력 우측 여백 확보·아이콘 칸 안쪽",
+                  dbox["pad"] >= 40 and dbox["bR"] <= dbox["iR"] + 0.5 and dbox["bH"] <= dbox["iH"] + 0.5,
+                  json.dumps(dbox))
+            m.locator("#profileModal .inner").screenshot(path=str(SHOTS_PW / "05-desktop-profile-pw-shown.png"))
+            m.click("#profileClose")
+            m.set_viewport_size({"width": 390, "height": 844})
+
+            m.click("#btnAdminUsers")
+            m.wait_for_selector("#usersModal.on", timeout=8000)
+            m.click("#btnAddUser")
+            m.wait_for_selector("#userFormView", state="visible")
+            m.fill("#ufPw", "init-pass-1234")
+            m.click(".pw:has(#ufPw) .pw-eye")
+            m.wait_for_timeout(120)
+            check("관리자 사용자 폼 비번 토글", m.get_attribute("#ufPw", "type") == "text")
+            m.screenshot(path=str(SHOTS_PW / "06-mobile-admin-user-form-pw-shown.png"))
+            m.click("#ufCancel")
+            m.wait_for_timeout(200)
+            m.click("#btnAddUser")
+            m.wait_for_selector("#userFormView", state="visible")
+            check("사용자 폼을 다시 열면 가림으로 복원", m.get_attribute("#ufPw", "type") == "password")
+            m.click("#usersClose")
+            m.wait_for_selector("#usersModal", state="hidden")
+
+            check("눈 토글 점검 중 페이지 오류 없음", not merr3, " | ".join(merr3[:3]))
             ctx3.close()
 
             # ---------- 8-2. 이메일 · 아이디 찾기 · 비밀번호 재설정 ----------

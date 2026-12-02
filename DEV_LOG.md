@@ -16,7 +16,9 @@
 | 기획 시작 | 2026-11-27 11:08 (“너 앱도 만들 수 있어?”) |
 | 1차 구현 완료 | 2026-11-27 13:06 |
 | GitHub 배포 | 2026-11-27 14:12 · `github.com/rickynas1004/ktmca-ax-radar` |
-| 웹 주소 | https://rickynas1004.github.io/ktmca-ax-radar/ |
+| 웹 주소 (GitHub Pages) | https://rickynas1004.github.io/ktmca-ax-radar/ |
+| 웹 주소 (Cloudflare Pages) | https://ktmc-info-radar.pages.dev |
+| API 백엔드 (Cloudflare Workers) | https://kmtca-radar-api.rickynas7.workers.dev |
 | 수집 데이터 | 공고 **2,177건** · 교육·양성과정 **165건**(실제 과정 51건) |
 | 4대 정보 모두 채워진 공고 | **175건** (상세 본문 추출 487건) |
 | 개발 기간 | 반나절 (기획~배포 약 3시간) |
